@@ -145,5 +145,50 @@
   G.icons = {};
   for (const k of Object.keys(icon)) G.icons[k] = toPath2D(icon[k], 0, 0, 100);
 
+  // ------------------------------------------------------------------ IAC: a puzzle piece (plugins),
+  // its knobs drawn as Gravity lobes on short necks
+  {
+    let p = rrect(-34, -34, 68, 68, 13);
+    p = unite(p, rrect(-8.5, -48, 17, 18, 0)); p = unite(p, circle(0, -48, 14));
+    p = unite(p, rrect(30, -8.5, 18, 17, 0)); p = unite(p, circle(48, 0, 14));
+    p = subtract(p, rrect(-36, -7.5, 16, 15, 0)); p = subtract(p, circle(-19, 0, 12.5));
+    p = subtract(p, rrect(-7.5, 20, 15, 16, 0)); p = subtract(p, circle(0, 19, 12.5));
+    const b = p.bounds;
+    G.iac = toPath2D(p, b.center.x, b.center.y, Math.max(b.width, b.height));
+  }
+
+  // ------------------------------------------------------------------ plugin glyphs (monochrome, 100-unit box)
+  const plug = {};
+  {
+    const pillL = (cx, cy, r, w) => unite(circle(cx, cy, r), rrect(cx, cy - r, w, 2 * r, 0));
+    plug.figma = uniteAll([
+      pillL(-15, -30, 14, 14), unite(circle(15, -30, 14), rrect(1, -44, 14, 28, 0)),
+      pillL(-15, 0, 14, 14), circle(15, 0, 14),
+      unite(pillL(-15, 30, 14, 14), rrect(-15, 16, 14, 14, 0)),
+    ]);
+  }
+  plug.gmail = polyline([[-36, 30], [-36, -22], [0, 6], [36, -22], [36, 30]], 13);
+  plug.slack = uniteAll([capsule(-12, -38, -12, 38, 13), capsule(12, -38, 12, 38, 13), capsule(-38, -12, 38, -12, 13), capsule(-38, 12, 38, 12, 13)]);
+  plug.notion = unite(subtract(rrect(-40, -40, 80, 80, 15), rrect(-31, -31, 62, 62, 9)), polyline([[-14, 19], [-14, -19], [14, 19], [14, -19]], 9));
+  {
+    const A = [0, -36], B = [39, 31], Cc = [-39, 31];
+    const cut = (P, Q, g) => { const dx = Q[0] - P[0], dy = Q[1] - P[1], n = Math.hypot(dx, dy); return [[P[0] + dx / n * g, P[1] + dy / n * g], [Q[0] - dx / n * g, Q[1] - dy / n * g]]; };
+    plug.drive = uniteAll([[A, B], [B, Cc], [Cc, A]].map(([P, Q]) => { const [p0, p1] = cut(P, Q, 0); return capsule(p0[0], p0[1], p1[0], p1[1], 13); }));
+  }
+  {
+    let s = circle(0, 0, 44);
+    const arc = (R, a0, a1, wd) => {
+      const pts = [];
+      for (let i = 0; i <= 14; i++) { const a = (a0 + (a1 - a0) * i / 14) * Math.PI / 180; pts.push([Math.cos(a) * R, 50 + Math.sin(a) * R]); }
+      return polyline(pts, wd);
+    };
+    s = subtract(s, arc(60, -128, -52, 9)); s = subtract(s, arc(46, -126, -54, 8)); s = subtract(s, arc(33, -122, -58, 7));
+    plug.spotify = s;
+  }
+  plug.youtube = subtract(rrect(-44, -31, 88, 62, 17), polygon([[-11, -16], [-11, 16], [17, 0]]));
+  G.plugins = {};
+  for (const k of Object.keys(plug)) G.plugins[k] = toPath2D(plug[k], 0, 0, 100);
+  G.plugins.calendar = G.icons.calendar;
+
   window.GEO = G;
 })();

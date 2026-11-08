@@ -12,14 +12,20 @@ Sections
   1:00  Drear intro        bright and playful, four-on-the-floor, task-conversion melody
   1:23  Drear in use       driving groove; every task panel that starts adds a layer,
                            every finished task rings a bell; success chord, approval
-  1:53  End card           sonic logo on the electric piano, final chord, tail
+  1:53  Drear end card     sonic logo on the electric piano
+  2:00  IAC intro          a whole step up (E major) for the last act: plucks and kick for the
+                           crops, the plugin row and the rolling wall of plugins
+  2:24  IAC in use         keyboard-driven: shortcut keys, typing, one command running three
+                           plugins, then a burst of quick commands, each with its own bell
+  2:54  Anything with      the products orbit and fall into the Gravity mark: riser, hit,
+        Gravity.Ai         sonic logo, final chord, tail
 """
 import json, sys, wave
 import numpy as np
 from scipy import signal
 
 SR = 48000
-DUR = 120.0
+DUR = 180.0
 BEAT = 0.5
 N = int(DUR * SR)
 rng = np.random.default_rng(11)
@@ -276,26 +282,40 @@ CH = {  # bass root, pad voicing, arp tones, e-piano voicing
     'Asus2': (33, [57, 59, 64, 69, 71], [69, 71, 76, 81, 83], [59, 64, 69, 71]),
     'Bm7':   (35, [59, 62, 66, 69, 74], [71, 74, 78, 81, 86], [62, 66, 69, 74]),
     'Gmaj7': (31, [59, 62, 66, 67, 71], [67, 71, 74, 79, 83], [59, 62, 66, 71]),
+    # act 3, a whole step up
+    'C#m9':  (37, [61, 64, 68, 71, 75], [73, 76, 80, 83, 87], [64, 68, 71, 75]),
+    'Amaj9': (33, [61, 64, 68, 71, 76], [69, 73, 76, 80, 83], [61, 64, 68, 71]),
+    'Eadd9': (40, [59, 64, 66, 68, 71], [76, 78, 80, 83, 88], [64, 66, 68, 71]),
+    'B6':    (35, [59, 63, 66, 68, 73], [71, 75, 78, 80, 85], [63, 66, 68, 73]),
+    'Bsus2': (35, [59, 61, 66, 71, 73], [71, 73, 78, 83, 85], [61, 66, 71, 73]),
+    'C#m7':  (37, [61, 64, 68, 71, 76], [73, 76, 80, 83, 88], [64, 68, 71, 76]),
+    'Amaj7': (33, [61, 64, 68, 69, 73], [69, 73, 76, 81, 85], [61, 64, 68, 73]),
 }
 PROG = {
     'A': ['Bm9', 'Gmaj9', 'Dadd9', 'A6'],
     'B': ['Gmaj9', 'D/F#', 'Em9', 'Asus'],
     'C': ['Dadd9', 'Asus2', 'Bm7', 'Gmaj7'],
     'D': ['Bm9', 'Gmaj9', 'Dadd9', 'A6'],
+    'E': ['C#m9', 'Amaj9', 'Eadd9', 'B6'],
+    'F': ['Eadd9', 'Bsus2', 'C#m7', 'Amaj7'],
 }
 D1, D2, FINAL = C['demo1'], C['demo2'], C['final']
-d1, d2 = C['d1'], C['d2']
+IAC, D3, ANY = C['iac'], C['demo3'], C['anything']
+d1, d2, d3, i3, z = C['d1'], C['d2'], C['d3'], C['i3'], C['z']
 
 
 def section(t):
     if t < D1: return 'A', 0.0
     if t < C['drear']: return 'B', D1
     if t < 84.0: return 'C', C['drear']
-    return 'D', 84.0
+    if t < IAC: return 'D', 84.0
+    if t < D3: return 'E', IAC
+    return 'F', D3
 
 
 def chord_at(t):
-    if t >= FINAL - 0.02: return CH['Dadd9']
+    if t >= ANY - 0.02: return CH['Eadd9']
+    if FINAL - 0.02 <= t < IAC - 0.02: return CH['Dadd9']
     s, t0 = section(t)
     bar = int((t - t0 + 1e-6) // 2)
     return CH[PROG[s][bar % 4]]
@@ -303,7 +323,9 @@ def chord_at(t):
 
 # ================================================================== SCORE
 def pad_level(t):
-    if 29.3 <= t < 30.0 or 59.3 <= t < 60.0: return -40
+    if 29.3 <= t < 30.0 or 59.3 <= t < 60.0 or 143.3 <= t < 144.0 or 173.0 <= t < 174.0: return -40
+    if IAC <= t < D3: return -3
+    if D3 <= t < ANY: return -4.5
     if 16.0 <= t < 21.2: return 1.5
     if 26.0 <= t < 29.3: return 0
     if D1 <= t < C['drear']: return -4
@@ -312,17 +334,22 @@ def pad_level(t):
 
 bar_starts = np.arange(0, DUR, 2.0)
 for t0 in bar_starts:
-    if t0 >= FINAL - 1.6: break
+    if FINAL - 1.6 <= t0 < IAC or t0 >= ANY - 1.6: continue
     lvl = pad_level(t0 + 0.3)
     if lvl < -30: continue
     voicing = chord_at(t0 + 0.05)[1]
     fc = 1900 if 16 <= t0 < 22 else 1350
     for m in voicing:
         place('pad', pad_note(m, 2.0, att=0.45 if t0 else 1.8, rel=1.3, fc=fc), t0, -23 + lvl)
-for m in CH['Dadd9'][1] + [74, 78]:                         # final chord: one long swell
-    place('pad', pad_note(m, DUR - FINAL, att=0.25, rel=1.2, fc=1700), FINAL, -22)
-_f = tt(DUR - FINAL)                                         # ...over a low D
-place('bass', (np.sin(2 * np.pi * mtof(38) * _f) + 0.25 * np.sin(2 * np.pi * mtof(50) * _f)) * np.clip(_f / 0.05, 0, 1) * np.exp(-_f / 3.5), FINAL, -19)
+def swell(chord, extra, a, b, low, gain=-22):
+    for m in CH[chord][1] + extra:
+        place('pad', pad_note(m, b - a, att=0.25, rel=1.0, fc=1700), a, gain)
+    f_ = tt(b - a + 0.5)
+    place('bass', (np.sin(2 * np.pi * mtof(low) * f_) + 0.25 * np.sin(2 * np.pi * mtof(low + 12) * f_)) * np.clip(f_ / 0.05, 0, 1) * np.exp(-f_ / 3.5), a, -19)
+
+
+swell('Dadd9', [74, 78], FINAL, IAC - 0.9, 38)               # Drear's end card
+swell('Eadd9', [76, 80], ANY, DUR, 40, -21)                  # "Anything with Gravity.Ai"
 
 ARP = [0, 2, 1, 3, 2, 4, 3, 1]
 
@@ -356,6 +383,13 @@ arp(77.25, 83.4, 1, -26)
 arp(92.0, 106.6, 2, -24)
 arp(d2['panels'][1], 106.6, 4, -30, octave=1, bright=0.55, pans=(-0.75, 0.75), echo=-3, seed_off=3)
 arp(114.0, 118.5, 1, -28, bright=0.6)
+arp(i3['grow'], i3['ring'], 2, -21)
+arp(i3['ring'] + 0.1, i3['wall'], 1, -24)
+arp(i3['wall'], i3['lockup'], 4, -23, octave=1, bright=0.8, pans=(-0.75, 0.75), echo=-4)
+arp(i3['lockup'] + 0.3, i3['collapse'] - 0.1, 1, -26)
+arp(d3['R'], d3['M0'], 2, -23)
+arp(d3['M0'], d3['out'] - 0.2, 4, -26, octave=1, bright=0.75, pans=(-0.7, 0.7), echo=-4)
+arp(z['text'] + 0.4, DUR - 1.5, 1, -28, bright=0.6)
 
 
 def ep_chords(a, b, gain=-19, pattern=((0, 1.0, 0.8), (1.5, 0.45, 0.55)), spread=0.012):
@@ -369,12 +403,12 @@ def ep_chords(a, b, gain=-19, pattern=((0, 1.0, 0.8), (1.5, 0.45, 0.55)), spread
                 place('keys', epiano(m, dur * 2, vel), tb + i * spread, gain - 2 * (i > 1), -0.2 + 0.13 * i)
 
 
-def logo(at, gain=-15, final=False):
+def logo(at, gain=-15, final=False, up=0):
     notes = [(0, 81, 0.9), (0.25, 86, 0.85), (0.5, 90, 0.9), (1.0, 88, 0.8)]
     if final: notes += [(1.5, 86, 0.95)]
     for dt, m, v in notes:
-        place('keys', epiano(m, 1.4, v), at + dt, gain)
-        place('echo', epiano(m, 1.4, v), at + dt, gain - 6)
+        place('keys', epiano(m + up, 1.4, v), at + dt, gain)
+        place('echo', epiano(m + up, 1.4, v), at + dt, gain - 6)
 
 
 ep_chords(30.0, 59.3, -19)
@@ -382,9 +416,14 @@ ep_chords(77.25, 83.5, -21, pattern=((0, 1.6, 0.6),))
 ep_chords(84.0, 92.0, -20)
 ep_chords(106.8, 111.9, -21, pattern=((0, 1.6, 0.65),))
 ep_chords(92.0, 106.6, -25, pattern=((0, 0.9, 0.55), (1.0, 0.4, 0.45)))
+ep_chords(D3, d3['enter'], -20)
+ep_chords(d3['enter'], d3['out'] - 0.2, -25, pattern=((0, 0.9, 0.55), (1.0, 0.4, 0.45)))
 logo(C['title1'] + 0.05, -17)
 logo(C['lockup1'] + 0.05, -15)
 logo(FINAL + 0.05, -13, final=True)
+logo(i3['title'] + 0.05, -16, up=2)
+logo(i3['lockup'] + 0.05, -15, up=2)
+logo(z['text'] + 0.02, -12, final=True, up=2)
 for i, (dt_, m) in enumerate([(0.0, 81), (0.25, 86), (0.5, 88), (0.75, 93), (1.25, 90), (1.5, 88)]):   # Drear's motif
     place('pluck', pluck(m, 0.6, 1.2), C['drear'] + 0.25 + dt_, -19, (-0.3, 0.3)[i % 2])
     place('echo', pluck(m, 0.6, 1.2), C['drear'] + 0.25 + dt_, -25)
@@ -409,6 +448,10 @@ bass(63.0, 76.1)
 bass(77.25, 83.4, -24, 1)
 bass(92.0, 106.6, -21)
 bass(106.8, 111.9, -24, 1)
+bass(i3['grow'], i3['ring'], -22.5)
+bass(i3['wall'], i3['lockup'], -23.5)
+bass(i3['lockup'] + 0.3, i3['collapse'] - 0.1, -24, 1)
+bass(d3['R'], d3['out'] - 0.2, -23)
 
 kicks = []
 
@@ -438,6 +481,12 @@ kick_run(66.75, 76.0, 1, -12)
 kick_run(77.25, 83.25, 4, -15)
 kick_run(92.0, 106.6, 1, -12)
 kick_run(106.8, 111.8, 4, -15)
+kick_run(i3['grow'], i3['fan'], 2, -13.5)
+kick_run(i3['fan'], i3['ring'], 1, -13.5)
+kick_run(i3['ring'] + 0.4, i3['wall'] - 0.4, 2, -15)
+kick_run(i3['wall'], i3['lockup'] - 0.2, 1, -13.5)
+kick_run(i3['lockup'] + 0.5, i3['collapse'] - 0.2, 4, -15)
+kick_run(d3['R'], d3['out'] - 0.3, 1, -14)
 off2 = lambda k: 3 if k % 2 else 0
 pattern(clap, 8.0, 12.0, 1.0, [0.5], -20, 0.05)
 pattern(clap, d1['codeTab'], 58.4, 1.0, [0.5], -23, 0.05)
@@ -451,6 +500,15 @@ pattern(lambda: hat(True), 68.75, 76.0, 1.0, [0.75], -31, -0.2)
 pattern(shaker, 84.0, 92.0, 0.25, [0.0], -35, -0.3, 1.5, off2)
 pattern(lambda: hat(), d2['panels'][0], 106.6, 0.25, [0.0], -31, 0.25, 1.5, off2)
 pattern(rim, d2['panels'][3], 106.6, 2.0, [0.75, 1.25, 1.75], -30, -0.35)
+pattern(clap, i3['fan'], i3['ring'], 1.0, [0.5], -20, 0.05)
+pattern(clap, i3['wall'], i3['lockup'] - 0.2, 1.0, [0.5], -19, 0.05)
+pattern(lambda: hat(), i3['grow'], i3['ring'], 0.5, [0.25], -29, 0.25, 1.0)
+pattern(lambda: hat(), i3['wall'], i3['lockup'] - 0.2, 0.25, [0.0], -31, 0.25, 1.5, off2)
+pattern(lambda: hat(True), i3['wall'], i3['lockup'] - 0.2, 1.0, [0.75], -31, -0.2)
+pattern(shaker, D3 + 0.4, d3['R'], 0.25, [0.0], -36, -0.3, 1.5, off2)
+pattern(clap, d3['scan'][0], d3['out'] - 0.3, 1.0, [0.5], -21, 0.05)
+pattern(lambda: hat(), d3['M0'], d3['out'] - 0.3, 0.25, [0.0], -31, 0.25, 1.5, off2)
+pattern(rim, d3['M0'], d3['out'] - 0.3, 2.0, [0.75, 1.25, 1.75], -30, -0.35)
 
 
 # ================================================================== SOUND DESIGN (cue-locked)
@@ -560,11 +618,62 @@ S(shimmer(1.8, 24), d2['card'] + 0.1, -24)
 for i, m in enumerate([86, 93]): S(bell(m, 1.6, 0.7), C['approve'] + 0.04 + i * 0.1, -21, 0.2, rv=-4)
 S(riser(1.1, 220, 2400), FINAL - 1.1, -19)
 
-# end card
+# Drear end card
 S(impact(4.2, 41, 1.0), FINAL, -6, rv=-4)
 S(shimmer(2.4, 24), FINAL + 0.05, -21)
 S(bell(86, 3.0, 0.6), C['footer'], -23, 0, -4)
 S(bell(93, 3.0, 0.6), C['footer'] + 0.12, -27, 0.2, -4)
+S(riser(0.75, 300, 2800), IAC - 0.75, -19)
+S(whoosh(0.5, 0.85, 300, 6000), IAC - 0.7, -21)
+
+# act 3: IAC
+S(pop(300, 1100, 0.18), IAC, -13, rv=-6)
+S(impact(2.8, 52, 0.5), IAC, -10, rv=-5)
+S(impact(1.6, 64, 0.3), i3['title'], -20, rv=-6)
+S(shimmer(1.4, 14), i3['sub'], -27)
+S(mouse_click(), i3['grow'], -26, -0.5)
+S(whoosh(0.9, 0.62, 250, 4200), i3['grow'] + 0.05, -19, -0.2)
+for i, ts in enumerate(i3['splits']):
+    S(soft_tick(), ts, -24, -0.5)
+    S(whoosh(0.6, 0.6), ts + 0.02, -21, 0.2 * (-1) ** i)
+S(whoosh(0.45, 0.4, 500, 7000), i3['fan'] - 0.05, -20, 0.3)
+for i in range(4): S(soft_tick(), i3['fan'] + 0.04 + 0.06 * i, -23, 0.4 - 0.25 * i)
+for i, tc in enumerate(sorted(i3['conv'])):
+    S(bell([83, 87, 90, 95][i], 1.4, 0.8), tc, -22, 0.5 - 0.33 * i, rv=-5)
+S(riser(0.5, 300, 1800), i3['ring'] - 0.1, -22)
+S(impact(2.4, 50, 0.7), i3['ring'] + 0.38, -11, rv=-5)
+for j in range(8): S(soft_tick(), i3['ring'] + 0.5 + 0.05 * j, -24, -0.7 + 0.2 * j)
+for j, m in enumerate([76, 80, 83, 88]): S(bell(m, 1.2, 0.6), i3['ring'] + 0.55 + 0.1 * j, -26, -0.5 + 0.33 * j, rv=-5)
+S(impact(2.0, 58, 0.4), i3['text'], -17, rv=-6)
+S(whoosh(0.8, 0.5, 300, 6000), i3['wall'] - 0.1, -19)
+S(riser(0.9, 220, 2200), i3['lockup'] - 0.9, -18)
+S(impact(3.5, 44, 1.0), i3['lockup'], -7, rv=-4)
+S(shimmer(2.0, 20), i3['lockup'] + 0.05, -22)
+S(riser(0.7, 400, 3000), i3['collapse'], -19)
+
+# IAC in use
+S(impact(2.2, 58, 0.35), D3, -16, rv=-6)
+S(downlifter(1.2), D3 + 0.05, -27)
+S(riser(0.8, 260, 1800), d3['enter'] - 0.7, -24)
+S(impact(2.0, 54, 0.5), d3['R'], -15, rv=-5)
+S(draw_tone(d3['scan'][1] - d3['scan'][0]), d3['scan'][0], -24, 0, -6)
+for i, m in enumerate([83, 88, 92]): S(bell(m, 1.8, 0.8), d3['sum1'] + 0.05 + 0.1 * i, -21, -0.3 + 0.3 * i, rv=-4)
+for i, tc in enumerate(C['checks3']): S(bell([76, 80, 83, 88, 92][i], 1.4, 0.9), tc, -20, 0.5 * ((i % 3) - 1), rv=-4)
+S(riser(0.5, 400, 2400), d3['summary'] - 0.5, -22)
+S(impact(2.4, 50, 0.6), d3['summary'], -13, rv=-5)
+for i, m in enumerate([76, 80, 83, 88, 92]): S(bell(m, 2.2, 0.8), d3['summary'] + 0.05 + i * 0.08, -22, -0.4 + 0.2 * i, rv=-4)
+S(riser(0.9, 300, 2600), ANY - 0.9, -19)
+
+# "Anything with Gravity.Ai"
+S(impact(3.0, 48, 0.6), ANY, -10, rv=-5)
+S(pop(300, 1100, 0.18), ANY, -15, rv=-6)
+for k in range(5): S(whoosh(0.34, 0.5, 700 + 200 * k, 6000 - 500 * k), ANY + 0.3 + k * 0.38, -27, 0.6 * (-1) ** k, -10)
+S(riser(z['gather'][1] - z['gather'][0] + 0.4, 200, 2600), z['gather'][0] - 0.4, -17)
+S(gulp(), z['gather'][1], -12, rv=-8)
+S(impact(4.5, 40, 1.0), z['gather'][1] + 0.02, -5, rv=-4)
+S(shimmer(2.6, 26), z['text'], -20)
+S(bell(88, 3.0, 0.6), z['line'], -23, 0, -4)
+S(bell(95, 3.0, 0.6), z['line'] + 0.12, -27, 0.2, -4)
 
 # UI foley from the demos
 for tk in C['keys']:
@@ -572,6 +681,9 @@ for tk in C['keys']:
     pan = rng.uniform(-0.18, 0.18)
     place('foley', key_down(space), tk, -21 + rng.normal(0, 1.5) + (1.5 if space else 0), pan)
     place('foley', key_up(), tk + rng.uniform(0.05, 0.085), -30 + rng.normal(0, 1.5), pan)
+for tk in C['keys3']:
+    place('foley', key_down(True), tk, -18 + rng.normal(0, 1), 0.0)
+    place('foley', key_up(), tk + rng.uniform(0.06, 0.09), -27, 0.0)
 for tc in C['clicks']:
     place('foley', mouse_click(), tc, -19, 0.25)
     place('foley', mouse_click(), tc + 0.075, -27, 0.25)

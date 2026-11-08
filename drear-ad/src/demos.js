@@ -957,4 +957,10 @@
     },
     demo1, demo2,
   };
+  // shared UI kit for src/iac.js
+  window.UI = {
+    C, WIN, BAR, rng, font, text, width, wrap, layoutWords, wordTimes, drawWords, typeTimes, typedN, last, caretVisible,
+    windowed, growPanel, hline, pill, polyline, check, chevron, arrowUp, spinner, paperPlane, drawCursor, cursorAt,
+    get growF() { return growF; },
+  };
 })();

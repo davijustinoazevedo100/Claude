@@ -1,6 +1,6 @@
 # Anúncio "Opium 5 / Drear" — Gravity.Ai
 
-Vídeo final: `output/drear-opium5-ad.mp4` (1920x1080, 60 fps, H.264 + AAC 48 kHz, 2:00, −14 LUFS).
+Vídeo final: `output/drear-opium5-ad.mp4` (1920x1080, 60 fps, H.264 + AAC 48 kHz, 3:00, −14 LUFS).
 Quadro de capa: `output/poster.png`.
 
 Motion graphics em preto e branco sobre fundo branco, no mesmo estilo do anúncio "The X Subscription"
@@ -47,7 +47,20 @@ sem pessoas e sem narração, só o que está sendo feito (cursor, digitação, 
 | | O Drear monta o plano (4 itens) e abre 4 painéis que trabalham ao mesmo tempo: busca de local, comparação de voos e reserva dos 6 assentos, agenda de 2 dias, e o convite (que recebe os anexos à medida que as outras tarefas terminam e é enviado) |
 | | Os olhos do Drear seguem o painel onde algo acabou de acontecer; cada tarefa concluída marca o check |
 | | Resumo "Offsite ready." e o cursor clica em Approve |
-| **1:53 – 2:00** | Assinatura final: Drear + **Drear** + "Powered by ✣ Opium 5", rodapé ✣ Gravity.Ai |
+| **1:53 – 2:00** | Assinatura do Drear: Drear + **Drear** + "Powered by ✣ Opium 5", rodapé ✣ Gravity.Ai |
+| **2:00 – 2:24** | **IAC** |
+| 2:00 | A peça do IAC (um quebra-cabeça, símbolo de plugins, com os encaixes no formato dos lóbulos da Gravity) + **"Introducing IAC"** + "Introducional AI Commands" |
+| 2:03 – 2:08 | Recortes em contorno: o encaixe da peça, a barra "/" dos comandos, o Figma, o Gmail |
+| 2:08 – 2:12 | Escada com Figma, Gmail, Slack e Notion, que viram ícones sólidos; entram Calendar, Drive, Spotify e YouTube |
+| 2:12 – 2:16 | Os 8 plugins se conectam em volta do IAC; "Plugins for your AI." |
+| 2:16 – 2:20 | Mural de plugins rolando em 4 faixas |
+| 2:20 – 2:24 | Assinatura: IAC "by Gravity.Ai" |
+| **2:24 – 2:54** | **Alguém usando o IAC** (só teclado e tela; as teclas aparecem embaixo da janela) |
+| | ⌘K abre a barra de comandos; "/" mostra a lista de plugins, que rola com ↓ |
+| | Digita "Export the hero from Figma, email it to Ana and post it in #design." e os plugins detectados aparecem na barra |
+| | ↵: o comando roda em sequência — Figma exporta o frame, o arquivo viaja até o Gmail, que envia, e o Slack posta no #design |
+| | Rajada de comandos rápidos com autocompletar (tab): Calendar, Notion, Drive, Spotify e YouTube, e o resumo "8 plugins · 6 commands" |
+| **2:54 – 3:00** | Os produtos e plugins orbitam e caem no logo da Gravity: **"Anything with Gravity.Ai"** e "Opium 5 · Drear · IAC" |
 
 ## Trilha e efeitos
 
@@ -60,6 +73,9 @@ sem pessoas e sem narração, só o que está sendo feito (cursor, digitação, 
 - **Drear**: parte mais alegre, four-on-the-floor e a melodia das tarefas sendo concluídas.
 - **Drear em uso**: groove mais intenso; cada painel que começa acrescenta uma camada (hats, arpejo, clap,
   percussão) e cada tarefa concluída toca um sino; acorde de sucesso no resumo.
+- **IAC**: o último ato sobe um tom (Ré → Mi maior); arpejos rápidos no mural de plugins, sons das teclas de
+  atalho (⌘K, ↓, esc, tab, ↵) e um sino para cada comando concluído.
+- **Anything with Gravity.Ai**: riser enquanto tudo cai no logo, impacto, motivo final e acorde de Mi.
 - **Assinatura sonora**: um motivo de 4 notas no piano elétrico no título, na assinatura do Opium 5 e no final.
 - **Foley de interface**: teclas (com som de apertar e soltar, barra de espaço mais grave), cliques do
   mouse, envio, pops, ticks do agente, checks, whooshes das janelas e impactos nos cortes.
@@ -76,8 +92,10 @@ tecla e cada clique caem no quadro certo. `audio/normalize.sh` normaliza para �
 - **Gravity.Ai** (`assets/gravity.png`): círculo central + 4 lóbulos + pescoços em curva de Bézier
   ajustada ao perfil medido (erro máximo de 0,29 px).
 
-As uniões booleanas são feitas com paper.js (`src/geometry.js`), onde também ficam os ícones de tarefa.
-As cenas de uso estão em `src/demos.js`.
+As uniões booleanas são feitas com paper.js (`src/geometry.js`), onde também ficam os ícones de tarefa, a peça
+do IAC e as versões monocromáticas simplificadas dos plugins (Figma, Gmail, Slack, Notion, Calendar, Drive,
+Spotify, YouTube). As cenas de uso do Opium 5 e do Drear estão em `src/demos.js`; o ato do IAC e o encerramento,
+em `src/iac.js`.
 
 ## Trocar os nomes
 
@@ -87,7 +105,14 @@ No topo de `src/anim.js`:
 const MODEL = 'Opium 5', PRODUCT = 'Drear', BRAND = 'Gravity.Ai';
 ```
 
-As letras gigantes dos recortes seguem o `MODEL` (primeira e última letra). Depois é só gerar de novo.
+As letras gigantes dos recortes seguem o `MODEL` (primeira e última letra). O nome do IAC e a frase por extenso
+ficam no topo de `src/iac.js`:
+
+```js
+const NAME = 'IAC', NAME_LONG = 'Introducional AI Commands';
+```
+
+Depois é só gerar de novo.
 
 ## Como gerar de novo
 

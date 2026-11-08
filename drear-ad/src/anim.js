@@ -6,7 +6,7 @@
 // Everything is a pure function of time: window.renderFrame(t) paints the frame at t
 // seconds, so the film can be rendered frame-exactly at any frame rate.
 (function () {
-  const W = 1920, H = 1080, DURATION = 120;
+  const W = 1920, H = 1080, DURATION = 180;
   // names on screen (change here to rename; the giant letter crops follow MODEL too)
   const MODEL = 'Opium 5', PRODUCT = 'Drear', BRAND = 'Gravity.Ai';
   const lastWordSplit = (s) => { const i = s.lastIndexOf(' '); return i < 0 ? [s] : [s.slice(0, i), s.slice(i + 1)]; };
@@ -248,6 +248,9 @@
     ring: 73.5, absorb: 75.6, gulp: 76.1, text3: 77.25, text4: 80.25,
     demo2: 83.5,                                   // someone using Drear (src/demos.js)
     final: 113.5, footer: 115.0,
+    iac: 120.0,                                    // IAC intro (src/iac.js)
+    demo3: 144.0,                                  // someone using IAC (src/iac.js)
+    anything: 174.0,                               // "Anything with Gravity.Ai"
   };
   T.blinks = [T.drear + 1.2, T.drear + 2.75, T.grow2 + 1.55, T.split2[1] + 0.45, T.split2[2] + 0.55,
     T.ring + 0.65, T.gulp + 0.45, T.text3 + 1.35, T.text4 + 1.65, T.final + 3.1, T.final + 5.5];
@@ -649,14 +652,18 @@
     p2Intro(t);
     if (t >= T.grow2 && t < T.grid) drawSequence(SEQ2, t);
     p2Grid(t);
-    // end card: a slow push-in once everything has landed
-    const push = 1 + 0.03 * E.ioCubic(seg(t, T.final + 0.9, DURATION));
-    ctx.save();
-    ctx.translate(W / 2, H / 2); ctx.scale(push, push); ctx.translate(-W / 2, -H / 2);
-    p2Hero(t);
-    p2Texts(t);
-    ctx.restore();
+    // Drear end card: a slow push-in once everything has landed, then it collapses into IAC
+    if (t < T.iac - 0.25) {
+      const push = 1 + 0.03 * E.ioCubic(seg(t, T.final + 0.9, T.iac - 0.7));
+      const col = 1 - E.inBack(seg(t, T.iac - 0.7, T.iac - 0.25), 1.8);
+      ctx.save();
+      ctx.translate(W / 2, 520); ctx.scale(push * col, push * col); ctx.translate(-W / 2, -520);
+      p2Hero(t);
+      p2Texts(t);
+      ctx.restore();
+    }
     if (window.DEMOS) window.DEMOS.demo2(t);
+    if (window.IAC) { window.IAC.intro(t); window.IAC.demo(t); window.IAC.final(t); }
   }
 
   // shared with src/demos.js
@@ -664,6 +671,7 @@
     get ctx() { return ctx; }, get G() { return G; }, get CAP() { return CAP; },
     W, H, COL, LW, E, T, MODEL, PRODUCT, BRAND, DREAR_H, TITLE,
     clamp01, lerp, seg, spring, blink, rr, panel, guide, ring, shape, drear, gravityLive, textLine, font, measure, gapClose,
+    BOX, drawSequence, wipeClip, wipeAlpha, cropArt, markCrop, glyphCrop, growSize,
   };
 
   window.setupFilm = async function (canvas) {
@@ -681,6 +689,7 @@
     CAP = ctx.measureText('H').actualBoundingBoxAscent / 1000;
     buildSequences();
     if (window.DEMOS) window.DEMOS.setup();
+    if (window.IAC) window.IAC.setup();
     return { W, H, DURATION };
   };
   window.renderFrame = renderFrame;
