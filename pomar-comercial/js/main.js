@@ -23,6 +23,8 @@
   const bgRect = el('rect', { width: W, height: H, fill: C.paper }, svg);
   const world = el('g', {}, svg);
   const top = el('g', {}, svg);                                // transition layers above the scenes
+  const vignette = N(svg);
+  el('rect', { width: W, height: H, fill: radGrad('vig', [[0, '#2B2418', 0], [0.6, '#2B2418', 0], [1, '#2B2418', 0.13]], { r: 0.75 }), 'pointer-events': 'none' }, vignette.el);
   const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
   const CUES = { sprouts: [], sproutsBack: [], fruits: [], drops: [], pins: [] };   // exported for the soundtrack
 
@@ -74,56 +76,93 @@
     return best.y;
   }
 
+  /* shared filters */
+  const blur1 = blurFilter('blur1', 1.4), blur2 = blurFilter('blur2', 2.4), blur6 = blurFilter('blur6', 6), blur14 = blurFilter('blur14', 14);
+  el('linearGradient', { id: 'bark', x1: 0, y1: 0, x2: 1, y2: 0 }, defs).innerHTML =
+    '<stop offset="0" stop-color="#9A6E48"/><stop offset="0.38" stop-color="#7A5233"/><stop offset="1" stop-color="#4C3020"/>';
+  el('linearGradient', { id: 'barkFar', x1: 0, y1: 0, x2: 1, y2: 0 }, defs).innerHTML =
+    '<stop offset="0" stop-color="#9E8A72"/><stop offset="1" stop-color="#7C6A55"/>';
+
   /* ================================================================ S1 · Tudo começa no campo (0–10 s) */
   const s1 = scene(world, 1);
   const s1cam = N(s1.w, { x: 960, y: 590 });
   const s1w = el('g', { transform: 'translate(-960,-590)' }, s1cam.el);
-  const rings = [[318, '#FFF4EC'], [232, '#FFEBDD'], [168, '#FFE0CB']].map(([r, f]) => {
-    const n = N(s1w, { x: 960, y: 590, s: 0 }); el('circle', { r, fill: f }, n.el); return n;
-  });
+  el('rect', { x: -300, y: -300, width: 2520, height: 1700, fill: linGrad('sky1', [[0, C.paper], [0.42, '#FAF6F1'], [0.58, '#FFEAD9'], [1, '#FFE0C8']]) }, s1w);
+  const glow = N(s1w, { x: 960, y: 590, s: 0.2, o: 0 });
+  el('circle', { r: 560, fill: radGrad('sunGlow', [[0, '#FFB27A', 0.6], [0.3, '#FFC59A', 0.36], [0.65, '#FFDCC2', 0.14], [1, '#FFE6D3', 0]]) }, glow.el);
+  const rays = N(s1w, { x: 960, y: 590, o: 0 });
+  const rayFill = radGrad('rayG', [[0, '#FFD3B0', 0.55], [0.5, '#FFE1C9', 0.18], [1, '#FFE6D3', 0]], { cx: 0, cy: 0, r: 980, units: 'userSpaceOnUse' });
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2, d = 0.07 + (i % 3) * 0.025;
+    el('path', { d: `M0,0 L${R1(Math.cos(a - d) * 980)},${R1(Math.sin(a - d) * 980)} L${R1(Math.cos(a + d) * 980)},${R1(Math.sin(a + d) * 980)} Z`, fill: rayFill }, rays.el);
+  }
   const sun1 = N(s1w, { x: 960, y: 700, s: 0 });
   el('circle', { r: 130, fill: C.orange }, sun1.el);
+  const birds = new Birds(s1w, { t0: 2.6, y: 410 });
   const horizon = stroke('M160,700 L1760,700', C.greenShade, 4, s1w);
 
   const hillDefs = [
-    { d: 'M-200,690 C150,600 520,610 880,664 C1240,718 1560,600 2120,646 L2120,1300 L-200,1300 Z', fill: '#CDEBD7' },
-    { d: 'M-200,790 C220,700 600,708 980,768 C1320,822 1620,724 2120,748 L2120,1300 L-200,1300 Z', fill: '#7FD0A0' },
-    { d: 'M-200,896 C260,816 700,830 1010,872 C1320,914 1640,846 2120,862 L2120,1300 L-200,1300 Z', fill: C.green },
+    { d: 'M-200,690 C150,600 520,610 880,664 C1240,718 1560,600 2120,646 L2120,1300 L-200,1300 Z', g: ['#DDF2E3', '#BCE2C9'], rim: '#F6FDF8',
+      grass: { colors: ['#B9E2C7', '#A9D9BA'], h: [5, 15], count: 300, w: [1.4, 2.6] } },
+    { d: 'M-200,790 C220,700 600,708 980,768 C1320,822 1620,724 2120,748 L2120,1300 L-200,1300 Z', g: ['#8FD5A9', '#57B47F'], rim: '#D2F2DE',
+      grass: { colors: ['#74C696', '#5EB783', '#86CFA2'], h: [7, 22], count: 420, w: [1.6, 3] } },
+    { d: 'M-200,896 C260,816 700,830 1010,872 C1320,914 1640,846 2120,862 L2120,1300 L-200,1300 Z', g: ['#1BAE57', '#06863C'], rim: '#6FDB98',
+      grass: { colors: ['#0E9A49', '#16A852', '#078A3E', '#2DB863'], h: [12, 38], count: 620, w: [2, 3.8] } },
   ];
-  const hills = hillDefs.map(h => { const n = N(s1w, { y: 560 }); n.path = el('path', { d: h.d, fill: h.fill }, n.el); return n; });
-  const sprouts = [];
-  for (const [hi, xs, h, stemC, lc, rc] of [
-    [1, [330, 640, 1290, 1580], 54, C.green, C.green, C.greenShade],
-    [2, [200, 480, 770, 1090, 1390, 1700], 88, C.greenShade, C.green, C.greenShade]]) {
-    xs.forEach((x, i) => {
-      const y = yOnPath(hills[hi].path, x) + 6;
-      const sp = sprout(hills[hi].el, x, y, h, (i % 2 ? 1 : -1) * h * 0.12);
-      sp.stem.setAttribute('stroke', stemC);
-      sp.L.el.querySelector('path').setAttribute('fill', lc);
-      sp.R.el.querySelector('path').setAttribute('fill', rc);
-      sp.n.o = 0; sp.hill = hi; sprouts.push(sp);
-    });
+  const hills = hillDefs.map((h, i) => {
+    const n = N(s1w, { y: 560 });
+    n.path = el('path', { d: h.d, fill: linGrad(`hill${i}`, [[0, h.g[0]], [0.45, h.g[1]], [1, h.g[1]]]) }, n.el);
+    stroke(h.d.split(' L')[0], h.rim, 3, n.el, { opacity: 0.75 });
+    n.ground = groundFn(n.path);
+    n.grass = new Grass(n.el, Object.assign({ seed: 40 + i, ground: x => n.ground(x) + 1, lean: 0.12 }, h.grass));
+    return n;
+  });
+  // crops: a row of small seedlings on the middle hill, big cued sprouts and their neighbours on the front hill
+  const crops = new Seedlings(hills[1].el, { stem: '#1E8E4D', dark: '#0E7A3C', light: '#2FA85A', veins: false });
+  const cropList = [];
+  for (let i = 0; i < 24; i++) {
+    const x = 90 + i * 76 + ((i * 37) % 23), s = crops.add(x, hills[1].ground(x) + 16, 30 + ((i * 53) % 14), { seed: 100 + i, lean: 0.06 });
+    s.t = 5.0 + (x / 1920) * 2.6 + ((i * 7) % 5) * 0.06; cropList.push(s);
   }
+  const sprouts = new Seedlings(hills[2].el, { stem: '#056B33', dark: '#077A3A', light: '#24A453', vein: '#9FE2B8' });
+  const big = [200, 480, 770, 1090, 1390, 1700].map((x, i) => sprouts.add(x, hills[2].ground(x) + 10, 96, { seed: 200 + i, lean: (i % 2 ? 0.08 : -0.04), flex: 0.85 }));
+  const small = [];
+  for (let i = 0; i < 12; i++) {
+    const x = 70 + i * 160 + ((i * 41) % 50), s = sprouts.add(x, hills[2].ground(x) + 22, 38 + ((i * 29) % 18), { seed: 300 + i, lean: 0.05 });
+    s.t = 5.3 + (x / 1920) * 2.4; small.push(s);
+  }
+  for (const [dy, op] of [[58, 0.22], [118, 0.18], [190, 0.15]]) {
+    let d = '';
+    for (let x = -200; x <= 2120; x += 40) d += `${x === -200 ? 'M' : 'L'}${x},${R1(hills[2].ground(x) + dy + Math.sin(x * 0.01) * 3)}`;
+    stroke(d, '#047A36', 6, hills[2].el, { opacity: op });
+  }
+  const grass1Front = new Grass(hills[2].el, { seed: 48, x0: -60, x1: 1980, ground: () => 1092, count: 140, h: [40, 140], w: [3, 6.5], colors: ['#056F33', '#077C39', '#045C2B'], lean: 0.1, stiff: 1.2, sortByHeight: true });
+  const motes1 = new Motes(s1w, { seed: 9, n: 46, box: [260, 120, 1660, 780], r: [1.4, 3.6], color: '#FFF0DC', opacity: 0.85, filter: blur1 });
+  const motesK = { a: 0 };
   const h1 = textLine(s1.w, 'Tudo começa no campo.', { x: 960, y: 250, size: 96 });
 
   tl.to(sun1, { s: 0.1, duration: 0.8, ease: 'back.out(3)' }, 0.42);
   tl.fromTo(horizon, { drawSVG: '50% 50%' }, { drawSVG: '0% 100%', duration: 1.8, ease: 'power2.inOut' }, 0.95);
   tl.to(sun1, { y: 590, duration: 3.1, ease: 'power2.inOut' }, 2.35);
   tl.to(sun1, { s: 1, duration: 3.1, ease: 'swing' }, 2.35);
-  rings.forEach((r, i) => tl.to(r, { s: 1, duration: 2.8, ease: 'soft' }, 3.0 + i * 0.32));
+  tl.to(glow, { s: 1, o: 1, duration: 3.4, ease: 'soft' }, 2.7);
+  tl.to(rays, { o: 0.9, duration: 3.2, ease: 'sine.inOut' }, 3.4);
+  tl.to(motesK, { a: 1, duration: 2.5, ease: 'none' }, 3.6);
   hills.forEach((h, i) => tl.to(h, { y: 0, duration: 2.3, ease: 'soft' }, bar(2) + i * 0.3));
   tl.to(horizon, { opacity: 0, duration: 0.6, ease: 'none' }, 4.2);
   showWords(h1, 4.6);
-  const front = sprouts.filter(s => s.hill === 2), mid = sprouts.filter(s => s.hill === 1);
-  const grow = (sp, t) => {
-    tl.set(sp.n, { o: 1 }, t);
-    tl.fromTo(sp.stem, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.55, ease: 'power2.out' }, t);
-    tl.to(sp.L, { s: 1, duration: 0.75, ease: 'back.out(2.2)' }, t + 0.28);
-    tl.to(sp.R, { s: 1, duration: 0.75, ease: 'back.out(2.2)' }, t + 0.36);
-  };
-  // leaves open on the music grid (front row on 8ths, back row on beats)
-  front.forEach((sp, i) => { const t = bar(2, 2.5) + i * E8; grow(sp, t - 0.33); CUES.sprouts.push(t); });
-  mid.forEach((sp, i) => { const t = bar(2, 2.75) + i * BEAT; grow(sp, t - 0.33); CUES.sproutsBack.push(t); });
+  // big sprouts open on the music grid (8ths); the field follows in a wave
+  big.forEach((sp, i) => {
+    const t = bar(2, 2.5) + i * E8;
+    tl.to(sp, { g: 1, duration: 0.62, ease: 'power2.out' }, t - 0.36);
+    tl.to(sp, { open: 1, duration: 0.85, ease: 'back.out(2.1)' }, t - 0.06);
+    CUES.sprouts.push(t);
+  });
+  [0, 1, 2, 3].forEach(i => CUES.sproutsBack.push(bar(2, 2.75) + i * BEAT));
+  [...cropList, ...small].forEach(sp => {
+    tl.to(sp, { g: 1, duration: 0.7, ease: 'power2.out' }, sp.t);
+    tl.to(sp, { open: 1, duration: 0.8, ease: 'back.out(2)' }, sp.t + 0.32);
+  });
   tl.to(s1cam, { s: 1.035, duration: 8.4, ease: 'sine.inOut' }, 0);
 
   /* ---- S1 → S2: the sun becomes the first ripe orange of the orchard */
@@ -136,70 +175,94 @@
   hideWords(h1, 8.2);
   tl.to(sun1, { s: 1.06, duration: 0.75, ease: 'sine.inOut' }, 8.45);       // anticipation
   hills.forEach((h, i) => tl.to(h, { y: 700, duration: 1.35, ease: 'power2.in' }, 8.4 + (2 - i) * 0.1));
-  rings.forEach((r, i) => tl.to(r, { s: 0, duration: 0.9, ease: 'power3.in' }, 8.5 + (2 - i) * 0.08));
+  tl.to(glow, { s: 0.3, o: 0, duration: 0.9, ease: 'power3.in' }, 8.5);
+  tl.to(rays, { o: 0, duration: 0.7, ease: 'none' }, 8.5);
+  tl.to(motesK, { a: 0, duration: 0.6, ease: 'none' }, 8.6);
   tl.set(sun1, { o: 0 }, 9.2);
   tl.set(hero, { o: 1, s: 1.06 * 1.035 * (1 + 0.012 * Math.sin(9.2 * 2.1)) }, 9.2);   // same size as sun1 under the S1 push-in
   tl.set(s1, { o: 0 }, 9.95);
 
   /* ================================================================ S2 · Colhido no ponto certo (10–20 s) */
   const s2 = scene(world);
+  const sky2 = N(s2.w, { o: 0 });
+  el('rect', { x: -200, y: -200, width: 2320, height: 1500, fill: linGrad('sky2', [[0, '#E9F6EE'], [0.5, '#F4F9EF'], [0.72, '#FFF4E4'], [1, '#FFF1DE']]) }, sky2.el);
+  const beams = N(s2.w, { o: 0 });
+  const beamFill = linGrad('beam', [[0, '#FFF6DF', 0], [0.5, '#FFF6DF', 0.55], [1, '#FFF6DF', 0]], { x1: 0, y1: 0, x2: 1, y2: 0 });
+  for (const [x, w, rot] of [[620, 150, 28], [980, 90, 31], [1300, 210, 27]])
+    el('rect', { x: x - w / 2, y: -700, width: w, height: 2300, fill: beamFill, transform: `rotate(${-rot} ${x} 300)` }, beams.el);
   const ground2 = N(s2.w, { y: 340 });
-  el('path', { d: 'M-60,946 C560,914 1320,914 1980,946 L1980,1140 L-60,1140 Z', fill: '#CDEAD6' }, ground2.el);
-  const treeB = tree(s2.w, 1665, 950, { s: 0.92, light: true });
-  const treeA = tree(s2.w, 1150, 952, { s: 1.4 });
+  const gpath = el('path', { d: 'M-60,908 C420,884 900,876 1300,886 C1600,893 1800,900 1980,906 L1980,1140 L-60,1140 Z',
+    fill: linGrad('ground2', [[0, '#C3E7CC'], [0.35, '#A8DAB6'], [1, '#86C99B']]) }, ground2.el);
+  const g2 = groundFn(gpath);
+  for (const [x, y, rx, ry, op] of [[300, 990, 520, 34, 0.12], [1350, 1010, 640, 40, 0.1], [820, 948, 380, 18, 0.1], [1700, 960, 300, 16, 0.1]])
+    el('ellipse', { cx: x, cy: y, rx, ry, fill: '#3E9E62', opacity: op, filter: blur14 }, ground2.el);
+  const clouds2 = [[380, 170, 1.3], [1050, 120, 0.9], [1640, 210, 1.1]].map(([x, y, k]) => { const c = cloud(sky2.el, x, y, k); c.el.setAttribute('opacity', 0.75); c.el.setAttribute('filter', blur2); return c; });
+  const farTrees = [[70, 0.9], [250, 1.05], [455, 0.85], [640, 1], [1540, 0.95], [1890, 1.1]].map(([x, k], i) =>
+    new Tree(ground2.el, { x, y: g2(x) + 3, h: 44 * k, R: 62 * k, seed: 60 + i, clusters: 8, leaves: 15, leafLen: 12, leafW: 5, lean: 2, pal: PAL.far,
+      bark: 'url(#barkFar)', barkDark: '#7C6A55', shadow: 0.08, branches: 3, barkLines: false, filter: blur2, sway: 0.7 }));
+  const grassFar = new Grass(ground2.el, { seed: 70, ground: x => g2(x) + 2, count: 520, h: [4, 12], w: [1.2, 2.4], colors: ['#A2D6B1', '#93CDA4'], lean: 0.1 });
+  const grassMid = new Grass(s2.w, { seed: 71, ground: x => 946 + 8 * Math.sin(x * 0.004), count: 420, h: [8, 24], w: [1.6, 3], colors: ['#8DCB9E', '#7DC292', '#9CD5AC'], lean: 0.1 });
+  const treeB = new Tree(s2.w, { x: 1712, y: 950, h: 165, R: 160, seed: 21, clusters: 11, leaves: 56, leafLen: 21, leafW: 7.2, lean: -5, pal: PAL.second, grow: 0, shadowBlur: blur6, shadow: 0.16 });
+  const treeA = new Tree(s2.w, { x: 1186, y: 960, h: 245, R: 255, seed: 7, clusters: 15, leaves: 82, leafLen: 28, leafW: 9.8, lean: 10, pal: PAL.orchard, grow: 0, shadowBlur: blur14, shadow: 0.24 });
+  treeA.makeAnchors(9, 31); treeB.makeAnchors(5, 32);
   const fruitLayer = el('g', {}, s2.w);
+  const fallL = new FallingLeaves(s2.w, { seed: 5, n: 9, x: [900, 1480], y: [330, 640], t: [11.2, 18.4], life: 4.6, size: 24, colors: ['#117A3E', '#36A85B'] });
+  const grassNear = new Grass(s2.w, { seed: 72, ground: () => 1022, count: 260, h: [14, 36], w: [2, 3.6], colors: ['#4DAE6E', '#3FA262', '#5DBA7B'], lean: 0.12 });
   const crateLayer = el('g', {}, s2.w);
-  const ancA = [[30, -332], [-70, -300], [96, -262], [-24, -240], [-120, -246], [64, -210], [-60, -200], [120, -300], [0, -290]];
-  const fruitsA = ancA.map(([x, y], i) => treeFruit(fruitLayer, 1150 + x * 1.4, 952 + y * 1.4, 36, i === 0));
-  const ancB = [[-70, -300], [96, -262], [-24, -240], [64, -210], [-120, -246]];
-  const fruitsB = ancB.map(([x, y]) => treeFruit(fruitLayer, 1665 + x * 0.92, 950 + y * 0.92, 25, false));
+  const grassFront = new Grass(s2.w, { seed: 73, x0: -60, x1: 1980, ground: () => 1092, count: 150, h: [40, 150], w: [3, 6.5], colors: ['#0D7A3A', '#118845', '#09652F'], lean: 0.1, stiff: 1.2, sortByHeight: true });
+  const motes2 = new Motes(s2.w, { seed: 19, n: 30, box: [300, 120, 1700, 900], r: [1.2, 3], color: '#FFF4DC', opacity: 0.8, filter: blur1 });
+  const fruitsA = treeA.fruitAnchors.map((a, i) => { const f = treeFruit(fruitLayer, 0, 0, 33, i === 0); f.tree = treeA; f.k = i; return f; });
+  const fruitsB = treeB.fruitAnchors.map((a, i) => { const f = treeFruit(fruitLayer, 0, 0, 21, false); f.tree = treeB; f.k = i; return f; });
   const h2a = textLine(s2.w, 'Colhido no', { x: 172, y: 478, size: 112, anchor: 'start' });
   const h2b = textLine(s2.w, 'ponto certo.', { x: 172, y: 600, size: 112, anchor: 'start', fill: C.orange, dot: C.orange });
-  const crate2 = N(crateLayer, { x: 1150, y: 1330 });
+  const crate2 = N(crateLayer, { x: 1186, y: 1330 });
   crate(crate2.el);
 
   tl.set(s2, { o: 1 }, 8.95);
+  tl.to(sky2, { o: 1, duration: 1.1, ease: 'sine.inOut' }, 8.9);
   tl.to(bgRect, { attr: { fill: C.mint }, duration: 1.1, ease: 'sine.inOut' }, 8.9);
   tl.to(ground2, { y: 0, duration: 1.3, ease: 'soft' }, 9.05);
-  tl.to(treeA.trunk, { sy: 1, duration: 0.95, ease: 'power3.out' }, 9.3);
-  treeA.parts.forEach((p, i) => tl.to(p, { s: 1, duration: 0.85, ease: 'back.out(1.6)' }, 9.55 + i * 0.045));
-  tl.to(treeB.trunk, { sy: 1, duration: 0.95, ease: 'power3.out' }, 9.6);
-  treeB.parts.forEach((p, i) => tl.to(p, { s: 1, duration: 0.85, ease: 'back.out(1.6)' }, 9.85 + i * 0.045));
-  // the sun travels on a curve and shrinks into the first orange
-  tl.to(hero, { x: fruitsA[0].x, duration: 1.35, ease: 'power2.inOut' }, 9.2);
-  tl.to(hero, { y: fruitsA[0].y, duration: 1.35, ease: 'power3.inOut' }, 9.2);
-  tl.to(hero, { s: 36 / 130, duration: 1.35, ease: 'power3.inOut' }, 9.2);
+  const grassK = { a: 0 };
+  tl.to(grassK, { a: 1, duration: 1.4, ease: 'power2.out' }, 9.4);
+  tl.to(treeA, { grow: 1.1, duration: 1.6, ease: 'none' }, 9.3);
+  tl.to(treeB, { grow: 1.1, duration: 1.6, ease: 'none' }, 9.55);
+  tl.to(beams, { o: 1, duration: 2.5, ease: 'sine.inOut' }, 10.4);
+  // the sun travels on a curve and shrinks into the first orange (then rides the branch it landed on)
+  const HERO_LAND = 10.55;
+  const [hx, hy] = treeA.anchorXY(0, HERO_LAND);
+  tl.to(hero, { x: hx, duration: HERO_LAND - 9.2, ease: 'power2.inOut' }, 9.2);
+  tl.to(hero, { y: hy, duration: HERO_LAND - 9.2, ease: 'power3.inOut' }, 9.2);
+  tl.to(hero, { s: 33 / 130, duration: HERO_LAND - 9.2, ease: 'power3.inOut' }, 9.2);
   tl.to(heroFlat, { o: 0, duration: 0.5, ease: 'none' }, 9.95);
   tl.to(hero.top, { s: 1, duration: 0.6, ease: 'back.out(2.6)' }, 10.25);
   tl.set(hero, { o: 0 }, 10.9);
   tl.set(fruitsA[0], { s: 1 }, 10.9);
-  tl.set(fruitsA[0].top, { s: 1 }, 10.9);
 
-  // fruits appear unripe on the beat, then ripen to orange
+  // fruits appear unripe on the beat, then ripen: green -> golden -> orange
   const ripen = [...fruitsA.slice(1), ...fruitsB];
   ripen.forEach((f, i) => {
     const t = bar(4, 1) + i * E8 * 0.5;
     CUES.fruits.push(t + 0.06);
     tl.to(f, { s: 1, duration: 0.7, ease: 'back.out(2.4)' }, t);
-    const tr = 12.5 + i * 0.16;                                 // green -> golden -> orange
-    tl.to(f.base, { attr: { fill: '#F7BE2E' }, duration: 0.55, ease: 'sine.in' }, tr);
-    tl.to(f.shade, { attr: { fill: '#E0A11A' }, duration: 0.55, ease: 'sine.in' }, tr);
-    tl.to(f.base, { attr: { fill: C.orange }, duration: 0.7, ease: 'sine.out' }, tr + 0.55);
-    tl.to(f.shade, { attr: { fill: C.orangeShade }, duration: 0.7, ease: 'sine.out' }, tr + 0.55);
+    const tr = 12.5 + i * 0.16;
+    tl.to(f.gold, { o: 1, duration: 0.6, ease: 'sine.inOut' }, tr);
+    tl.to(f.ripe, { o: 1, duration: 0.75, ease: 'sine.inOut' }, tr + 0.5);
   });
   showWords(h2a, 11.1);
   showWords(h2b, 11.45);
   tl.to(s2, { s: 1.03, duration: 9, ease: 'sine.inOut' }, 10);
 
-  // harvest: oranges drop into the crate
+  // harvest: oranges drop from their branches into the crate
   tl.to(crate2, { y: 1030, duration: 0.9, ease: 'soft' }, 15.5);
-  const drops = [[fruitsA[0], 1058], [fruitsA[3], 1104], [fruitsA[1], 1150], [fruitsA[5], 1196], [fruitsA[2], 1242]];
+  const lowFirst = fruitsA.slice(1).sort((a, b) => treeA.anchorXY(b.k, 16)[1] - treeA.anchorXY(a.k, 16)[1]).slice(0, 4);
+  const drops = [fruitsA[0], ...lowFirst].map((f, i) => [f, 1094 + i * 46]);
   drops.forEach(([f, sx], i) => {
     const land = bar(6) + i * E8, t = land - 0.62;               // each orange lands on an 8th
     f.hangT = t;
     CUES.drops.push(land);
-    tl.to(f, { x: sx, duration: 0.62, ease: 'sine.inOut' }, t);
-    tl.to(f, { y: 894 - (i % 2) * 6, duration: 0.62, ease: 'power2.in' }, t);
+    const [ax, ay] = treeA.anchorXY(f.k, t);
+    tl.fromTo(f, { x: ax }, { x: sx, duration: 0.62, ease: 'sine.inOut', immediateRender: false }, t);
+    tl.fromTo(f, { y: ay }, { y: 894 - (i % 2) * 6, duration: 0.62, ease: 'power2.in', immediateRender: false }, t);
     tl.to(f, { r: (i % 2 ? 1 : -1) * 24, duration: 0.62, ease: 'sine.in' }, t);
     tl.to(f, { sy: 0.84, sx: 1.12, duration: 0.07, ease: 'power1.out' }, land);
     tl.to(f, { sy: 1, sx: 1, duration: 0.45, ease: 'back.out(3)' }, land + 0.07);
@@ -230,6 +293,9 @@
   el('stop', { offset: 1, 'stop-color': C.greenDeep, 'stop-opacity': 0 }, gl);
   const glow3 = N(s3.w, { x: 960, y: 560, s: 0.6, o: 0 });
   el('circle', { r: 760, fill: 'url(#glow3)' }, glow3.el);
+  const bokeh = new Bokeh(s3.w, { seed: 12, n: 24, fill: radGrad('bokehG', [[0, '#D4F7E0', 0.9], [0.55, '#A9E5BF', 0.5], [1, '#A9E5BF', 0]]), box: [0, -120, 1920, 1200] });
+  const bokehWarm = new Bokeh(s3.w, { seed: 13, n: 8, fill: radGrad('bokehW', [[0, '#FFD9B5', 0.9], [0.55, '#FFB980', 0.45], [1, '#FFB980', 0]]), box: [0, -120, 1920, 1200] });
+  const bokehK = { a: 0 };
   const orbitBack = el('g', {}, s3.w);
   const text3 = el('g', {}, s3.w);
   const orbitFront = el('g', {}, s3.w);
@@ -239,12 +305,16 @@
     const n = N(orbitBack, { s: 0 });
     const spin = N(n.el);
     ART[k](spin.el);
-    return { n, spin, k: 0, i };
+    const fid = uid('dof');
+    const fb = el('feGaussianBlur', { stdDeviation: 0 }, el('filter', { id: fid, x: '-40%', y: '-40%', width: '180%', height: '180%' }, defs));
+    return { n, spin, k: 0, i, fid, fb };
   });
   const orbit = { R: 1, cy: 560, sc: 1, spin: 0 };
 
   tl.set(s3, { o: 1 }, COVER);
   tl.to(glow3, { o: 1, s: 1, duration: 3, ease: 'soft' }, 19.9);
+  tl.to(bokehK, { a: 1, duration: 2.5, ease: 'sine.inOut' }, 19.9);
+  tl.to(bokehK, { a: 0, duration: 0.8, ease: 'none' }, 28.6);
   items.forEach((it, i) => tl.to(it, { k: 1, duration: 1.7, ease: 'power3.out' }, 19.95 + i * 0.1));
   showWords(h3a, 20.9, 1.1, 0.09);
   showWords(h3b, 21.7, 1.0, 0.07);
@@ -269,9 +339,9 @@
   const iris = { r: 0 };
   s4.w.setAttribute('clip-path', `url(#${irisId})`);
   const s4a = N(s4.w);
-  el('rect', { width: W, height: H, fill: C.sky }, s4a.el);
+  el('rect', { width: W, height: H, fill: linGrad('sky4', [[0, '#D8EEE2'], [0.5, '#EAF5EC'], [0.78, '#FFF4E4'], [1, '#FFF4E4']]) }, s4a.el);
   const sun4 = N(s4a.el, { x: 1630, y: 196 });
-  el('circle', { r: 100, fill: '#FFE6D3', opacity: 0.8 }, sun4.el);
+  el('circle', { r: 250, fill: 'url(#sunGlow)' }, sun4.el);
   el('circle', { r: 60, fill: C.orange }, sun4.el);
   const CLOUDX = [240, 820, 1300, 1900];
   const clouds = [[240, 380, 0.85], [820, 352, 0.6], [1300, 418, 0.75], [1900, 366, 0.7]].map(([x, y, s]) => cloud(s4a.el, x, y, s));
@@ -279,23 +349,21 @@
   const far = N(s4a.el);
   let fd = 'M-960,760';
   for (let x = -960; x < 2900; x += 480) fd += ` Q${x + 240},${x % 960 === 0 ? 640 : 690} ${x + 480},760`;
-  el('path', { d: fd + ' L2900,1100 L-960,1100 Z', fill: '#C6E7D1' }, far.el);
-  // tree row (3 tree variants, tile 780 px)
-  const row = N(s4a.el);
-  for (let x = -780; x < 2800; x += 260) {
-    const k = ((x / 260) % 3 + 3) % 3;
-    el('rect', { x: x - 5, y: 790, width: 10, height: 70, rx: 5, fill: '#4FAE76' }, row.el);
-    el('circle', { cx: x, cy: 775 - k * 8, r: 40 + k * 6, fill: k === 1 ? '#7FD0A0' : '#93D9AE' }, row.el);
-  }
-  el('rect', { x: -10, y: 852, width: W + 20, height: 60, fill: '#A9DDBC' }, s4a.el);
-  el('rect', { x: -10, y: 900, width: W + 20, height: 92, fill: '#3B4842' }, s4a.el);
-  el('rect', { x: -10, y: 900, width: W + 20, height: 6, fill: '#55645C' }, s4a.el);
+  el('path', { d: fd + ' L2900,1100 L-960,1100 Z', fill: linGrad('farHill', [[0, '#CDEBD7'], [1, '#B4DFC3']]) }, far.el);
+  // orchard trees along the road, swaying while they slide past
+  const rowG = el('g', {}, s4a.el);
+  const ROW_SPAN = 2600;
+  const rowTrees = [...Array(10)].map((_, i) => new Tree(rowG, { x: i * 260 - 300 + ((i * 53) % 60), y: 860, h: 46 + (i % 3) * 9, R: 56 + (i % 3) * 9,
+    seed: 80 + i, clusters: 8, leaves: 18, leafLen: 13, leafW: 5.5, lean: 3, pal: PAL.road, bark: 'url(#barkFar)', barkDark: '#6E5C48',
+    shadow: 0.12, branches: 3, barkLines: false, sway: 0.8 }));
+  el('rect', { x: -10, y: 852, width: W + 20, height: 60, fill: linGrad('verge', [[0, '#B4E2C4'], [1, '#93D2A8']]) }, s4a.el);
+  const grassVerge = new Grass(s4a.el, { seed: 90, x0: -60, x1: 2540, ground: () => 862, count: 720, h: [5, 16], w: [1.4, 2.6], colors: ['#9CD6B0', '#86CB9E', '#AEDFBE'], lean: 0.1 });
+  el('rect', { x: -10, y: 900, width: W + 20, height: 92, fill: linGrad('road', [[0, '#465850'], [1, '#33413A']]) }, s4a.el);
+  el('rect', { x: -10, y: 900, width: W + 20, height: 5, fill: '#61746A' }, s4a.el);
   const dashes = N(s4a.el);
   for (let x = -200; x < 2200; x += 200) el('rect', { x, y: 943, width: 86, height: 8, rx: 4, fill: '#F2F2EC' }, dashes.el);
-  el('rect', { x: -10, y: 990, width: W + 20, height: 100, fill: C.green }, s4a.el);
-  const tufts = N(s4a.el);
-  for (let x = -320; x < 2300; x += 320) for (const [dx, h, rot] of [[0, 34, -8], [16, 26, 14], [-14, 22, -24]])
-    leaf(tufts.el, { x: x + dx, y: 1010, len: h, w: 6, rot: -90 + rot, fill: C.greenShade, vein: null });
+  el('rect', { x: -10, y: 990, width: W + 20, height: 100, fill: linGrad('field4', [[0, '#13A050'], [1, '#077D39']]) }, s4a.el);
+  const grassRoad = new Grass(s4a.el, { seed: 91, x0: -80, x1: 2520, ground: () => 998, count: 560, h: [12, 44], w: [2, 3.8], colors: ['#0B8A40', '#14A050', '#08743A', '#2BB463'], lean: 0.12 });
   const crate4 = N(s4a.el, { x: 760, y: -200 });
   crate(crate4.el, { w: 240, h: 120 });
   const trk = truck(s4a.el, 830, 950, 'assets/logo/logo-200.png');
@@ -384,6 +452,7 @@
   tl.to(cover, { s: 112, duration: 0.85, ease: 'power2.in' }, 42.5);
   const SWAP5 = 43.35;
   tl.set(s4, { o: 0 }, SWAP5);
+  tl.to(vignette, { o: 0, duration: 0.9, ease: 'sine.inOut' }, SWAP5);
   tl.set(bgRect, { attr: { fill: C.paper } }, SWAP5);
 
   /* ================================================================ S5 · Qualidade, frescor, pontualidade (43–48 s) */
@@ -517,19 +586,35 @@
 
   /* ================================================================ per-frame procedural state */
   const lerp = (a, b, k) => a + (b - a) * k;
+  const arAt = (f, t) => 5 * wind(f.tree.anchorXY(f.k, t)[0], t) - 2 + 2 * Math.sin(t * 1.6 + f.k);
   function update(t) {
-    // S1 life
-    sun1.as = 0.012 * Math.sin(t * 2.1);
-    sprouts.forEach((sp, i) => { sp.n.ar = Math.sin(t * 1.5 + i * 0.8) * 3.2; });
-    // S2 wind
-    treeA.canopy.ar = Math.sin(t * 0.95) * 0.7;
-    treeB.canopy.ar = Math.sin(t * 0.95 + 1.2) * 0.9;
-    const windIn = Math.min(1, Math.max(0, (t - 10.9) / 1.4));
-    fruitsA.concat(fruitsB).forEach((f, i) => {
-      const hang = (f.hangT === undefined || t < f.hangT ? 1 : 0) * windIn;
-      f.ax = hang * Math.sin(t * 1.25 + i * 0.9) * 2.2;
-      f.ar = hang * Math.sin(t * 1.25 + i * 0.9 + 0.6) * 4;
-    });
+    const vis = n => n.o > 0.002;
+    if (vis(s1)) {
+      sun1.as = 0.012 * Math.sin(t * 2.1);
+      rays.r = t * 1.8;
+      hills.forEach(h => h.grass.draw(t));
+      grass1Front.draw(t);
+      crops.draw(t); sprouts.draw(t);
+      birds.draw(t);
+      motes1.draw(t, motesK.a);
+    }
+    if (vis(s2)) {
+      farTrees.forEach(tr => tr.update(t));
+      clouds2.forEach((c, i) => { c.ax = t * (5 + i * 2); });
+      grassFar.draw(t);
+      grassMid.draw(t, { grow: grassK.a }); grassNear.draw(t, { grow: grassK.a }); grassFront.draw(t, { grow: grassK.a });
+      treeB.update(t); treeA.update(t);
+      fallL.draw(t);
+      motes2.draw(t, sky2.o);
+      beams.as = 0;
+      for (const f of [...fruitsA, ...fruitsB]) {
+        if (f.hangT === undefined || t < f.hangT) {
+          const [x, y] = f.tree.anchorXY(f.k, t);
+          f.x = x; f.y = y; f.ar = arAt(f, t);
+        } else f.ar = arAt(f, f.hangT);
+      }
+      if (t >= HERO_LAND && t < 10.9) { const [x, y] = treeA.anchorXY(0, t); hero.x = x; hero.y = y; hero.ar = arAt(fruitsA[0], t); }
+    }
     // S3 orbit
     const M = items.length;
     const base = -0.55 + t * 0.2 + orbit.spin * 2.4;
@@ -544,9 +629,13 @@
       it.spin.r = Math.sin(t * 0.9 + it.i * 1.7) * 10;
       it.spin.ay = Math.sin(t * 1.3 + it.i) * 5;
       it.depth = depth;
+      const sd = Math.max(0, 0.42 - depth) * 9;
+      if (sd > 0.25) { it.fb.setAttribute('stdDeviation', sd.toFixed(2)); it.spin.el.setAttribute('filter', `url(#${it.fid})`); }
+      else it.spin.el.removeAttribute('filter');
       const want = Math.sin(th) > 0 ? orbitFront : orbitBack;
       if (it.n.el.parentNode !== want) want.appendChild(it.n.el);
     }
+    if (vis(s3)) { bokeh.draw(t, bokehK.a); bokehWarm.draw(t, bokehK.a); }
     for (const layer of [orbitBack, orbitFront]) {
       const kids = items.filter(it => it.n.el.parentNode === layer).sort((a, b) => a.depth - b.depth);
       kids.forEach(it => layer.appendChild(it.n.el));
@@ -556,9 +645,12 @@
     if (t > 30.6 && iris.r > 1500) s4.w.removeAttribute('clip-path'); else s4.w.setAttribute('clip-path', `url(#${irisId})`);
     const d = driveDist(t);
     far.x = -((d * 0.12) % 960);
-    row.x = -((d * 0.4) % 780);
     dashes.x = -((d * 1.0) % 200);
-    tufts.x = -((d * 1.35) % 320);
+    if (vis(s4) && s4a.y > -1100) {
+      rowTrees.forEach(tr => { const nx = (((tr.x - d * 0.4 + 300) % ROW_SPAN) + ROW_SPAN) % ROW_SPAN - 300; tr.dx = nx - tr.x; tr.update(t); });
+      grassVerge.draw(t, { scroll: d });
+      grassRoad.draw(t, { scroll: d * 1.35 });
+    }
     clouds.forEach((c, i) => { c.x = (((CLOUDX[i] + 200 - d * 0.05 - t * 6) % 2300) + 2300) % 2300 - 200; });
     const moving = Math.min(1, Math.max(0, (t - drive.t0) / drive.ramp));
     trk.body.ay = moving * (Math.sin(t * 2 * Math.PI * 1.9) * 1.3 + Math.sin(t * 2 * Math.PI * 4.3) * 0.5);

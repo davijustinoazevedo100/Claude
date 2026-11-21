@@ -13,13 +13,25 @@ Também nesta pasta:
 
 | Tempo | Cena | Texto na tela | Movimento |
 |---|---|---|---|
-| 0:00 – 0:10 | Amanhecer no campo | Tudo começa no campo. | Um ponto laranja nasce na linha do horizonte, vira sol; colinas sobem em camadas e brotos se abrem no ritmo da música |
-| 0:09 – 0:20 | Pomar | Colhido no ponto certo. | O sol encolhe e vira a primeira laranja de uma árvore; as frutas nascem verdes, amadurecem até o laranja e caem numa caixa |
+| 0:00 – 0:10 | Amanhecer no campo | Tudo começa no campo. | Um ponto laranja nasce no horizonte e vira sol com raios; colinas com grama ao vento sobem em camadas, mudas brotam no ritmo da música e pássaros cruzam o céu |
+| 0:09 – 0:20 | Pomar | Colhido no ponto certo. | O sol encolhe e vira a primeira laranja de uma laranjeira que cresce; folhas balançam, frutas amadurecem do verde ao dourado e ao laranja e caem numa caixa |
 | 0:19 – 0:30 | Variedade | Frutas, verduras e legumes / selecionados com cuidado | Uma folha gigante varre a tela; 14 hortifrútis ilustrados orbitam o texto em profundidade e caem numa caixa |
 | 0:29 – 0:38 | Entrega | Do pomar até você. | Uma íris abre a estrada; a caixa cai no caminhão, que sai com fundo em paralaxe |
 | 0:38 – 0:43 | Rota | Cuidado em cada entrega. | Mapa com rota desenhada até Mercados, Restaurantes e Hortifrútis |
 | 0:42 – 0:48 | Valores | Qualidade, Frescor, Pontualidade | O ponto da rota cresce, preenche a tela e vira o primeiro de três círculos com ícones desenhados |
 | 0:47 – 1:00 | Assinatura | POMAR DISTRIBUIDORA / Do pomar até você. | Os três círculos voam para as formas do logo, que se revela em partes: caule, folhas, crescente |
+
+## Natureza ao vento
+
+Árvores, grama, mudas e partículas são gerados por código em `js/nature.js` e redesenhados a cada quadro:
+
+- um campo de vento único (brisa para a direita com rajadas que atravessam a tela) move tudo junto;
+- cada laranjeira tem tronco com raízes e galhos, 15 grupos de folhas e cerca de 1.200 folhas com luz vinda do alto à esquerda;
+  as folhas tremulam, os galhos balançam e as laranjas pendem e acompanham o galho;
+- a grama é feita de milhares de lâminas que dobram com o vento, em camadas de profundidade (fundo desfocado, primeiro plano escuro);
+- as mudas crescem, abrem as folhas no ritmo da música e se curvam ao vento;
+- céu em degradê, raios de sol, poeira na luz, pássaros, folhas caindo, nuvens, bokeh e desfoque de profundidade na cena das frutas,
+  vinheta suave e granulação leve de filme na finalização.
 
 ## O logo
 

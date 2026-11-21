@@ -227,27 +227,58 @@ const PRODUCE = Object.keys(ART);
 /* ---------------------------------------------------------------- props */
 
 /* fruit hanging on a tree; colours can be tweened from unripe to ripe */
+/* shared gradients for fruit, crate and cloud shading (bounding-box units, so any size reuses them) */
+let _grads = false;
+function ensureGrads() {
+  if (_grads) return;
+  _grads = true;
+  const rg = (id, stops) => {
+    const g = el('radialGradient', { id, cx: 0.42, cy: 0.4, r: 0.66, fx: 0.32, fy: 0.27 }, DEFS);
+    stops.forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, g));
+  };
+  rg('gOrange', [[0, '#FFB86C'], [0.36, '#FF8A2C'], [0.72, '#FE6902'], [1, '#CF4900']]);
+  rg('gGold', [[0, '#FFE8A3'], [0.36, '#F9CB4A'], [0.72, '#EEAA22'], [1, '#C4850E']]);
+  rg('gUnripe', [[0, '#DDF09A'], [0.36, '#B2D856'], [0.72, '#8CBD38'], [1, '#5C9424']]);
+  const lg = (id, stops, x2 = 0, y2 = 1) => {
+    const g = el('linearGradient', { id, x1: 0, y1: 0, x2, y2 }, DEFS);
+    stops.forEach(([o, c, a = 1]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, g));
+  };
+  lg('gCrate', [[0, '#14B85D'], [0.55, '#07A34F'], [1, '#058640']]);
+  lg('gCloud', [[0, '#FFFFFF'], [0.6, '#FFFFFF'], [1, '#E3F1E8']]);
+  lg('gLeaf', [[0, '#3CBF69'], [1, '#07913F']], 1, 1);
+}
+
+/* fruit hanging on a tree: unripe, golden and ripe layers cross-fade as it ripens */
 function treeFruit(parent, x, y, r = 36, ripe = false) {
+  ensureGrads();
   const n = N(parent, { x, y, s: 0 });
-  const t = toned(n.el, q => el('circle', { cx: 0, cy: 0, r }, q), ripe ? C.orange : C.unripe, ripe ? C.orangeShade : C.unripeShade, -r * 0.22, -r * 0.22);
-  shine(n.el, -r * 0.38, -r * 0.34, r * 0.24, r * 0.13, -35, 0.32);
+  n.green = N(n.el); el('circle', { r, fill: 'url(#gUnripe)' }, n.green.el);
+  n.gold = N(n.el, { o: ripe ? 1 : 0 }); el('circle', { r, fill: 'url(#gGold)' }, n.gold.el);
+  n.ripe = N(n.el, { o: ripe ? 1 : 0 }); el('circle', { r, fill: 'url(#gOrange)' }, n.ripe.el);
+  for (const [dx, dy] of [[-0.35, 0.3], [0.1, 0.5], [0.42, 0.18], [0.05, 0.05], [-0.15, -0.2]])
+    el('circle', { cx: dx * r, cy: dy * r, r: Math.max(0.6, r * 0.035), fill: '#7A3000', opacity: 0.18 }, n.el);
+  shine(n.el, -r * 0.36, -r * 0.38, r * 0.2, r * 0.11, -35, 0.55);
   n.top = N(n.el, { x: 0, y: -r * 0.9 });                      // stem + leaf, can grow separately
-  stroke(`M0,0 C0,${-r * 0.15} ${r * 0.03},${-r * 0.25} ${r * 0.08},${-r * 0.35}`, C.greenShade, r * 0.11, n.top.el);
-  leaf(n.top.el, { x: r * 0.06, y: -r * 0.28, len: r * 0.8, w: r * 0.26, rot: -20 });
-  n.base = t.base; n.shade = t.shade;
+  stroke(`M0,0 C0,${-r * 0.15} ${r * 0.03},${-r * 0.25} ${r * 0.08},${-r * 0.35}`, '#2F6B2E', r * 0.1, n.top.el);
+  leaf(n.top.el, { x: r * 0.06, y: -r * 0.28, len: r * 0.82, w: r * 0.27, rot: -20, fill: 'url(#gLeaf)', vein: '#8FE0AA', veinOp: 0.7 });
   return n;
 }
 
 /* green perforated plastic crate, typical of produce distribution; origin = bottom centre */
 function crate(parent, { w = 300, h = 150 } = {}) {
+  ensureGrads();
   const g = el('g', {}, parent);
-  el('ellipse', { cx: 0, cy: 2, rx: w * 0.56, ry: 12, fill: '#000', opacity: 0.12 }, g);
-  el('rect', { x: -w / 2, y: -h, width: w, height: h, rx: 16, fill: C.green }, g);
+  el('ellipse', { cx: 0, cy: 3, rx: w * 0.58, ry: 13, fill: '#05301A', opacity: 0.18 }, g);
+  el('rect', { x: -w / 2, y: -h, width: w, height: h, rx: 16, fill: 'url(#gCrate)' }, g);
   el('rect', { x: -w / 2, y: -h, width: w, height: 26, rx: 12, fill: C.greenShade }, g);
+  el('rect', { x: -w / 2 + 10, y: -h + 3, width: w - 20, height: 4, rx: 2, fill: '#fff', opacity: 0.25 }, g);
   el('rect', { x: -38, y: -h + 7, width: 76, height: 12, rx: 6, fill: C.greenDeep }, g);
   const cols = 6, rows = 2, hw = (w - 56) / cols - 12;
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
-    el('rect', { x: -w / 2 + 28 + c * (hw + 12) + 6, y: -h + 44 + r * 44, width: hw, height: 28, rx: 9, fill: C.greenDeep, opacity: 0.85 }, g);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const x = -w / 2 + 28 + c * (hw + 12) + 6, y = -h + 44 + r * 44;
+    el('rect', { x, y, width: hw, height: 28, rx: 9, fill: '#03421F' }, g);
+    el('rect', { x, y: y + 20, width: hw, height: 8, rx: 4, fill: '#0B8E46', opacity: 0.6 }, g);
+  }
   el('rect', { x: -w / 2, y: -10, width: w, height: 10, rx: 5, fill: C.greenShade }, g);
   return g;
 }
@@ -327,7 +358,8 @@ function truck(parent, x, y, logoHref) {
 
 function cloud(parent, x, y, s = 1) {
   const n = N(parent, { x, y, s });
-  el('path', { d: 'M-90,20 C-110,20 -110,-14 -84,-16 C-82,-46 -40,-56 -22,-34 C-10,-64 44,-62 50,-24 C80,-30 98,0 84,20 Z', fill: '#fff' }, n.el);
+  ensureGrads();
+  el('path', { d: 'M-90,20 C-110,20 -110,-14 -84,-16 C-82,-46 -40,-56 -22,-34 C-10,-64 44,-62 50,-24 C80,-30 98,0 84,20 Z', fill: 'url(#gCloud)' }, n.el);
   return n;
 }
 
