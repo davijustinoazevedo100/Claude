@@ -2,6 +2,7 @@
 
    node tools/render.cjs stills <out_dir> 1.5,4,9.2        -> PNG stills
    node tools/render.cjs video  <out.mp4> [fps=60] [workers=3] [from=0] [to=60]
+   PAGE=natal.html node tools/render.cjs ...           -> renders the Christmas spot
    node tools/render.cjs cues   <cues.json>                 -> animation cue times for tools/music.py
 */
 const { chromium } = require('playwright');
@@ -29,7 +30,7 @@ async function openPage(browser, port) {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => console.error('PAGE ERROR', e.message));
   page.on('console', m => { if (m.type() === 'error') console.error('console:', m.text()); });
-  await page.goto(`http://127.0.0.1:${port}/index.html`);
+  await page.goto(`http://127.0.0.1:${port}/${process.env.PAGE || 'index.html'}`);
   await page.waitForFunction(() => window.__ready === true, null, { timeout: 30000 });
   // make sure every <image> is decoded before the first capture
   await page.evaluate(async () => {

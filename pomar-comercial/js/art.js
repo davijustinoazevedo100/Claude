@@ -221,8 +221,63 @@ const ART = {
     el('circle', { cx: -8, cy: 18, r: 6, fill: '#fff', opacity: 0.3 }, g);
     return g;
   },
+  cereja(p) {
+    const g = el('g', { transform: 'translate(0,8)' }, p);
+    stroke('M-26,18 C-22,-20 -6,-50 6,-72 M30,26 C26,-10 16,-46 6,-72', '#3F5B23', 5, g);
+    leaf(g, { x: 6, y: -72, len: 44, w: 15, rot: -12 });
+    for (const [x, y] of [[-28, 30], [30, 38]]) {
+      toned(g, q => el('circle', { cx: x, cy: y, r: 30 }, q), '#D81E3A', '#A3122A', -7, -7);
+      shine(g, x - 10, y - 11, 8, 5, -35, 0.45);
+    }
+    return g;
+  },
+  kiwi(p) {
+    const g = el('g', {}, p);
+    el('circle', { r: 70, fill: '#7A5A2E' }, g);
+    el('circle', { r: 62, fill: '#8CC63F' }, g);
+    el('circle', { r: 50, fill: '#9FD04F' }, g);
+    el('ellipse', { rx: 20, ry: 15, fill: '#F1F7D6' }, g);
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * Math.PI * 2, r = 30 + (i % 2) * 5, x = Math.cos(a) * r, y = Math.sin(a) * r * 0.9;
+      el('ellipse', { cx: x, cy: y, rx: 2.4, ry: 4.4, fill: '#2B2416', transform: `rotate(${a * 180 / Math.PI + 90} ${x} ${y})` }, g);
+    }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; stroke(`M${Math.cos(a) * 22},${Math.sin(a) * 17} L${Math.cos(a) * 46},${Math.sin(a) * 40}`, '#C6E58A', 2, g, { opacity: 0.6 }); }
+    return g;
+  },
+  pera(p) {
+    const g = el('g', { transform: 'rotate(8)' }, p);
+    const d = 'M0,-58 C16,-58 22,-40 26,-22 C30,-4 62,14 60,44 C58,74 30,86 0,86 C-30,86 -58,74 -60,44 C-62,14 -30,-4 -26,-22 C-22,-40 -16,-58 0,-58 Z';
+    toned(g, q => el('path', { d }, q), '#C9D84A', '#A5B52E', -12, -12);
+    shine(g, -26, 20, 9, 20, 15, 0.3);
+    stroke('M0,-56 C0,-68 4,-76 10,-82', C.brown, 6, g);
+    leaf(g, { x: 6, y: -72, len: 40, w: 13, rot: -24 });
+    return g;
+  },
+  abacaxi(p) {
+    const g = el('g', { transform: 'translate(0,18)' }, p);
+    for (const [a, l] of [[-150, 50], [-125, 66], [-100, 78], [-80, 82], [-55, 66], [-30, 50]]) leaf(g, { x: 0, y: -50, len: l, w: 10, rot: a, fill: a < -90 ? C.greenShade : C.green, vein: null });
+    toned(g, q => el('ellipse', { cx: 0, cy: 12, rx: 50, ry: 66 }, q), '#F4B630', '#D98F16', -10, -10);
+    const cid = uid('pa');
+    el('ellipse', { cx: 0, cy: 12, rx: 46, ry: 62 }, el('clipPath', { id: cid }, DEFS));
+    const hatch = el('g', { 'clip-path': `url(#${cid})` }, g);
+    for (let i = -5; i <= 5; i++) {
+      stroke(`M${i * 22 - 60},-56 L${i * 22 + 60},80`, '#B9771A', 3, hatch, { opacity: 0.5 });
+      stroke(`M${i * 22 + 60},-56 L${i * 22 - 60},80`, '#B9771A', 3, hatch, { opacity: 0.5 });
+    }
+    shine(g, -22, -8, 8, 20, 15, 0.3);
+    return g;
+  },
+  carambola(p) {
+    const g = el('g', {}, p);
+    const star = (R, r) => { let d = ''; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, k = i % 2 ? r : R; d += `${i ? 'L' : 'M'}${(Math.cos(a) * k).toFixed(1)},${(Math.sin(a) * k).toFixed(1)}`; } return d + 'Z'; };
+    el('path', { d: star(82, 40), fill: '#F2B21B', stroke: '#F2B21B', 'stroke-width': 14, 'stroke-linejoin': 'round' }, g);
+    el('path', { d: star(74, 36), fill: '#FFD34A', stroke: '#FFD34A', 'stroke-width': 8, 'stroke-linejoin': 'round' }, g);
+    el('path', { d: star(34, 16), fill: '#FFF0A8' }, g);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2; el('ellipse', { cx: Math.cos(a) * 12, cy: Math.sin(a) * 12, rx: 2.5, ry: 4.5, fill: '#8A6A1A', transform: `rotate(${a * 180 / Math.PI + 90} ${Math.cos(a) * 12} ${Math.sin(a) * 12})` }, g); }
+    return g;
+  },
 };
-const PRODUCE = Object.keys(ART);
+const PRODUCE = Object.keys(ART).filter(k => !['cereja', 'kiwi', 'pera', 'abacaxi', 'carambola'].includes(k));
 
 /* ---------------------------------------------------------------- props */
 

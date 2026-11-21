@@ -1,6 +1,35 @@
-# Comercial Pomar Distribuidora · motion graphics (60 s)
+# Comerciais Pomar Distribuidora · motion graphics (60 s)
 
-Vídeo final: `output/pomar-distribuidora-comercial.mp4` (1920x1080, 60 fps, H.264 + AAC, 60 s).
+## Versão de Natal (atual)
+
+Vídeo: `output/pomar-natal-comercial.mp4` (1920x1080, 60 fps, H.264 + AAC, 60 s). Sem falas: texto na tela e música calma.
+Trilha sozinha: `output/trilha-natal.wav` / `.m4a`, um arranjo original de "Noite Feliz" (domínio público, Franz Gruber, 1818)
+com caixinha de música, flauta, piano, pad e guizos, em 3/4 a 78 BPM (2 compassos de introdução + 24 da melodia = 60 s).
+
+| Tempo | Cena | Texto na tela |
+|---|---|---|
+| 0:00 – 0:12 | Céu estrelado com neve; a câmera desce até o pomar coberto de neve ao luar | O Natal chegou ao pomar. |
+| 0:12 – 0:23 | A câmera se aproxima da laranjeira: o pisca-pisca acende em "all is bright", as laranjas brilham e a estrela surge no topo | Cada fruta vira enfeite. |
+| 0:23 – 0:32 | Um pinheiro nasce de uma caixa da Pomar e as frutas voam até ele no ritmo da música; luzes e uma carambola como estrela | Frutas, verduras e legumes / fresquinhos para a sua ceia. |
+| 0:32 – 0:41 | O caminhão da Pomar, decorado com luzes, guirlanda e neve no teto, cruza a cidade iluminada e para diante de uma casa | Levamos o Natal até você. |
+| 0:41 – 0:51 | A câmera entra pela janela: mesa da ceia com as frutas caindo no prato, velas e árvore ao fundo | Uma ceia cheia de sabor. |
+| 0:51 – 1:00 | Cartão com guirlanda; três bolas de Natal viram as partes do logo original | Feliz Natal / POMAR DISTRIBUIDORA / Boas festas e um próspero Ano Novo! |
+
+Gerar de novo:
+
+```bash
+PAGE=natal.html node tools/render.cjs cues tools/cues-natal.json
+python3 tools/music_natal.py tools/cues-natal.json output/trilha-natal.wav
+PAGE=natal.html node tools/render.cjs video /tmp/natal.mp4 60 3
+MUSIC_NAME=trilha-natal bash tools/mux.sh /tmp/natal.mp4 output/trilha-natal.wav output/pomar-natal-comercial.mp4
+```
+
+Código: `natal.html` + `js/natal.js` (cenas e caminhão), com neve, estrelas, pisca-pisca e pinheiros em `js/nature.js`.
+Fonte do "Feliz Natal": Great Vibes (SIL Open Font License, `assets/fonts/OFL-GreatVibes.txt`).
+
+## Versão original
+
+Vídeo: `output/pomar-distribuidora-comercial.mp4` (1920x1080, 60 fps, H.264 + AAC, 60 s).
 Sem narração e sem falas: só texto na tela e uma trilha calma original.
 
 Também nesta pasta:

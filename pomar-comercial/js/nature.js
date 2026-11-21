@@ -221,6 +221,7 @@ class Tree {
       c.g = el('g', {}, this.g);
       c.blobEl = el('path', { fill: c.blobFill }, c.g);
       c.toneEls = this.pal.tones.map(col => el('path', { fill: col }, c.g));
+      if (this.snow && c.py < -this.R * 0.05) c.capEl = el('path', { fill: this.snow }, c.g);
     });
     const inner = [...this.cl].sort((a, b) => a.dn - b.dn).slice(0, this.branches);
     this.br = inner.map(c => ({ c, u: 0.72 + rnd() * 0.25, w: 0.75 }));
@@ -243,6 +244,11 @@ class Tree {
     const ox = this.sway * (w * (4 + 8 * hf) + 2 * Math.sin(t * 1.35 + c.ph));
     const oy = this.sway * (1.2 * Math.sin(t * 1.8 + c.ph * 1.7) - Math.abs(w) * 1.3 * hf);
     return [this.ccx + this.dx + c.px + ox, this.ccy + c.py + oy];
+  }
+  swayAt(px, py, t, ph = 0) {
+    const R = this.R, hf = 0.55 - py / R, w = wind(this.x + this.dx + px, t);
+    return [this.ccx + this.dx + px + this.sway * (w * (4 + 8 * hf) + 2 * Math.sin(t * 1.35 + ph)),
+      this.ccy + py + this.sway * (1.2 * Math.sin(t * 1.8 + ph * 1.7) - Math.abs(w) * 1.3 * hf)];
   }
   /* fruit anchors: pick clusters in the lower and front part of the crown */
   makeAnchors(n, seed = 5) {
@@ -274,7 +280,7 @@ class Tree {
     if (tg <= 0.001) {
       this.trunkEl.setAttribute('d', ''); this.branchEl.setAttribute('d', '');
       if (this.barkEl) this.barkEl.setAttribute('d', '');
-      this.cl.forEach(c => { c.blobEl.setAttribute('d', ''); c.toneEls.forEach(e => e.setAttribute('d', '')); });
+      this.cl.forEach(c => { c.blobEl.setAttribute('d', ''); c.toneEls.forEach(e => e.setAttribute('d', '')); if (c.capEl) c.capEl.setAttribute('d', ''); });
       this.shadowEl.setAttribute('opacity', 0);
       return;
     }
@@ -303,7 +309,7 @@ class Tree {
     this.branchEl.setAttribute('d', brs.join(''));
     for (const c of this.cl) {
       const gC = easeBack((G - c.delay) / 0.5, 1.4);
-      if (gC <= 0.001) { c.blobEl.setAttribute('d', ''); c.toneEls.forEach(e => e.setAttribute('d', '')); continue; }
+      if (gC <= 0.001) { c.blobEl.setAttribute('d', ''); c.toneEls.forEach(e => e.setAttribute('d', '')); if (c.capEl) c.capEl.setAttribute('d', ''); continue; }
       const [cx, cy] = this.clusterXY(c, t), spread = 0.5 + 0.5 * gC, wv = wind(cx, t);
       c.blobEl.setAttribute('d', circleD(cx, cy, c.rc * 0.72 * gC));
       const parts = [[], [], [], []];
@@ -313,6 +319,12 @@ class Tree {
         parts[l.tone].push(leafD(cx + l.lx * spread + jx, cy + l.ly * spread + jy, a, l.L * gC, l.w * gC, l.curl));
       }
       c.toneEls.forEach((e, i) => e.setAttribute('d', parts[i].join('')));
+      if (c.capEl) {
+        const r = c.rc * 0.8 * gC, k = c.ph;
+        c.capEl.setAttribute('d', `M${R1(cx - r * 0.92)} ${R1(cy - r * 0.3)}A${R1(r)} ${R1(r)} 0 0 1 ${R1(cx + r * 0.92)} ${R1(cy - r * 0.3)}`
+          + `Q${R1(cx + r * 0.55)} ${R1(cy - r * (0.05 + 0.08 * Math.sin(k)))} ${R1(cx + r * 0.18)} ${R1(cy - r * 0.22)}`
+          + `Q${R1(cx - r * 0.2)} ${R1(cy - r * (0.02 + 0.1 * Math.cos(k)))} ${R1(cx - r * 0.5)} ${R1(cy - r * 0.16)}Q${R1(cx - r * 0.75)} ${R1(cy - r * 0.12)} ${R1(cx - r * 0.92)} ${R1(cy - r * 0.3)}Z`);
+      }
     }
   }
 }
@@ -403,4 +415,103 @@ class Bokeh {
       b.el.setAttribute('opacity', (b.o * alpha * (0.75 + 0.25 * Math.sin(t * 0.8 + b.ph))).toFixed(3));
     }
   }
+}
+
+/* ---------------------------------------------------------------- winter */
+/* falling snow; one path per layer, flakes drift with the breeze */
+class Snow {
+  constructor(parent, { seed = 21, n = 160, box: [x0, y0, x1, y1] = [-60, -60, 1980, 1140], r = [1.5, 4], v = [40, 90], color = '#FFFFFF', opacity = 0.9, filter, drift = 1 }) {
+    const rnd = RNG(seed);
+    this.el = el('path', { fill: color, opacity }, parent);
+    if (filter) this.el.setAttribute('filter', filter);
+    this.list = [...Array(n)].map(() => ({ x: rnd(), y: rnd(), r: r[0] + (r[1] - r[0]) * Math.pow(rnd(), 1.5), v: v[0] + (v[1] - v[0]) * rnd(), ph: rnd() * 6.283, a: 10 + rnd() * 26 }));
+    Object.assign(this, { x0, y0, w: x1 - x0, h: y1 - y0, drift });
+  }
+  draw(t, { alpha = 1, scroll = 0, rise = 0 } = {}) {
+    if (alpha <= 0.01) { this.el.setAttribute('d', ''); return; }
+    const out = [];
+    for (const f of this.list) {
+      const y = this.y0 + ((f.y * this.h + f.v * t - rise) % this.h + this.h) % this.h;
+      const x = this.x0 + ((f.x * this.w + this.drift * (t * 22 + wind(f.x * 1920, t) * 30) + f.a * Math.sin(t * 0.9 + f.ph) - scroll) % this.w + this.w) % this.w;
+      out.push(circleD(x, y, f.r * alpha));
+    }
+    this.el.setAttribute('d', out.join(''));
+  }
+}
+
+/* twinkling stars, a few with cross-shaped glints */
+class Stars {
+  constructor(parent, { seed = 31, n = 140, box: [x0, y0, x1, y1], color = '#FFFFFF' }) {
+    const rnd = RNG(seed);
+    this.dots = el('path', { fill: color }, parent);
+    this.glints = el('path', { fill: color }, parent);
+    this.list = [...Array(n)].map((_, i) => ({ x: x0 + rnd() * (x1 - x0), y: y0 + rnd() * (y1 - y0), r: 0.6 + Math.pow(rnd(), 3) * 2.4, ph: rnd() * 6.283, sp: 1 + rnd() * 2.5, big: i % 17 === 0 }));
+  }
+  draw(t, alpha = 1) {
+    const d = [], g = [];
+    for (const s of this.list) {
+      const k = (0.55 + 0.45 * Math.sin(t * s.sp + s.ph)) * alpha;
+      if (k <= 0.02) continue;
+      d.push(circleD(s.x, s.y, s.r * k));
+      if (s.big) {
+        const L = 9 * k, w = 1.1 * k;
+        g.push(`M${R1(s.x - L)} ${R1(s.y)}L${R1(s.x)} ${R1(s.y - w)}L${R1(s.x + L)} ${R1(s.y)}L${R1(s.x)} ${R1(s.y + w)}Z`
+          + `M${R1(s.x)} ${R1(s.y - L)}L${R1(s.x + w)} ${R1(s.y)}L${R1(s.x)} ${R1(s.y + L)}L${R1(s.x - w)} ${R1(s.y)}Z`);
+      }
+    }
+    this.dots.setAttribute('d', d.join(''));
+    this.glints.setAttribute('d', g.join(''));
+  }
+}
+
+/* string of Christmas bulbs: colour groups twinkle out of phase, each with a soft glow */
+const BULBS = ['#FFE7A3', '#FF5A4E', '#FFC23D', '#FF9B3D'];
+class Lights {
+  constructor(parent, { r = 5, glow = 'url(#blur6)', colors = BULBS, wire = '#1C3A2A' } = {}) {
+    this.wire = el('path', { fill: 'none', stroke: wire, 'stroke-width': 1.6, opacity: 0.8 }, parent);
+    this.glowEls = colors.map(c => el('path', { fill: c, filter: glow }, parent));
+    this.bulbEls = colors.map(c => el('path', { fill: c }, parent));
+    Object.assign(this, { r, colors });
+  }
+  /* pts: [[x,y],...] along the wire; on: 0..1 overall brightness; reveal: fraction of bulbs shown */
+  draw(pts, t, { on = 1, reveal = 1, wireD = null } = {}) {
+    const n = pts.length, k = Math.floor(n * reveal);
+    const bulbs = this.colors.map(() => []), glows = this.colors.map(() => []);
+    for (let i = 0; i < k; i++) {
+      const ci = i % this.colors.length, [x, y] = pts[i];
+      bulbs[ci].push(circleD(x, y + this.r * 0.4, this.r));
+      glows[ci].push(circleD(x, y + this.r * 0.4, this.r * 2.6));
+    }
+    this.bulbEls.forEach((e, i) => { e.setAttribute('d', bulbs[i].join('')); e.setAttribute('opacity', (0.45 + 0.55 * on * (0.7 + 0.3 * Math.sin(t * 2.2 + i * 1.6))).toFixed(3)); });
+    this.glowEls.forEach((e, i) => { e.setAttribute('d', glows[i].join('')); e.setAttribute('opacity', (on * (0.55 + 0.35 * Math.sin(t * 2.2 + i * 1.6))).toFixed(3)); });
+    if (wireD !== null) this.wire.setAttribute('d', wireD);
+  }
+}
+/* points along a sagging wire between a and b */
+function swag(a, b, sag, step = 34) {
+  const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)), pts = [];
+  for (let i = 0; i <= n; i++) { const u = i / n; pts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + sag * 4 * u * (1 - u)]); }
+  return pts;
+}
+const polyD = pts => pts.length ? 'M' + pts.map(p => `${R1(p[0])} ${R1(p[1])}`).join('L') : '';
+
+/* snowy fir tree built from jagged tiers; origin = base of the trunk */
+function firTree(parent, x, y, h, { dark = '#0E4430', mid = '#155A3D', snow = '#EEF5FA', lights = false, seed = 1 } = {}) {
+  const rnd = RNG(seed), g = el('g', {}, parent), w = h * 0.36;
+  el('rect', { x: x - h * 0.03, y: y - h * 0.12, width: h * 0.06, height: h * 0.14, fill: '#3B2A20' }, g);
+  const tiers = 4, bulbs = [];
+  for (let i = 0; i < tiers; i++) {
+    const ty = y - h * 0.1 - i * h * 0.21, tw = w * (1 - i * 0.2), top = ty - h * 0.36;
+    const teeth = 5, seg = 2 * tw / teeth;
+    let d = `M${R1(x)} ${R1(top)}L${R1(x + tw)} ${R1(ty)}`;
+    for (let k = 0; k < teeth; k++) {
+      const px = x + tw - k * seg;
+      d += `L${R1(px - seg * 0.5)} ${R1(ty + h * 0.04)}L${R1(px - seg)} ${R1(ty - h * 0.02 * rnd())}`;
+    }
+    el('path', { d: d + 'Z', fill: i % 2 ? mid : dark }, g);
+    el('path', { d: `M${R1(x)} ${R1(top)}L${R1(x + tw * 0.4)} ${R1(top + h * 0.15)}Q${R1(x + tw * 0.2)} ${R1(top + h * 0.12)} ${R1(x)} ${R1(top + h * 0.16)}Q${R1(x - tw * 0.22)} ${R1(top + h * 0.11)} ${R1(x - tw * 0.42)} ${R1(top + h * 0.15)}Z`, fill: snow, opacity: 0.95 }, g);
+    el('path', { d: `M${R1(x + tw * 0.95)} ${R1(ty - h * 0.005)}Q${R1(x)} ${R1(ty - h * 0.05)} ${R1(x - tw * 0.95)} ${R1(ty - h * 0.005)}`, fill: 'none', stroke: snow, 'stroke-width': Math.max(1.5, h * 0.018), 'stroke-linecap': 'round', opacity: 0.7 }, g);
+    if (lights) for (let k = 0; k < 4; k++) bulbs.push([x + tw * (k / 3 * 1.4 - 0.7), ty - h * 0.02]);
+  }
+  return { g, bulbs };
 }

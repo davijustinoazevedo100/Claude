@@ -667,7 +667,7 @@
     // S5 float
     vals.forEach(v => { v.n.ay = float5.k * Math.sin(t * 1.6 + v.i * 1.1) * 5; });
     // logo reveal masks (in logo image pixels)
-    const sTop = LOGO.stem[1] - 30, sBot = LOGO.stem[3] + 30;
+    const sTop = LOGO.stem[1] - 30, sBot = LOGO.stem[3] + 48;
     const edge = lerp(sBot, sTop, rev.stem);
     stemSolid.setAttribute('y', edge.toFixed(2));
     stemFeather.setAttribute('y', (edge - 40).toFixed(2));
