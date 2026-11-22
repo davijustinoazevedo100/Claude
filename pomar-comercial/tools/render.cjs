@@ -56,9 +56,12 @@ async function stills(outDir, times) {
   await browser.close(); srv.close();
 }
 
+/* BLUR=n renders n sub-frames per frame across a 180-degree shutter and averages them (motion blur) */
+const BLUR = Math.max(1, parseInt(process.env.BLUR || '1', 10));
 function encoder(file, fps) {
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'png', '-i', '-',
-    '-vf', 'noise=alls=2:allf=t', '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-tune', 'film', '-pix_fmt', 'yuv420p',
+  const vf = (BLUR > 1 ? `tmix=frames=${BLUR},select='not(mod(n+1,${BLUR}))',setpts=N/${fps}/TB,` : '') + 'noise=alls=2:allf=t';
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps * BLUR), '-c:v', 'png', '-i', '-',
+    '-vf', vf, '-r', String(fps), '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-tune', 'film', '-pix_fmt', 'yuv420p',
     '-x264-params', `keyint=${fps * 2}:min-keyint=${fps}`, file], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((res, rej) => ff.on('close', c => (c === 0 ? res() : rej(new Error('ffmpeg ' + c)))));
   return { ff, done };
@@ -81,8 +84,11 @@ async function video(out, fps = 60, workers = 3, from = 0, to = 60) {
     const page = await openPage(browser, port);
     const { ff, done } = encoder(seg, fps);
     for (let i = a; i < b; i++) {
-      const png = await frame(page, i / fps);
-      if (!ff.stdin.write(png)) await new Promise(r => ff.stdin.once('drain', r));
+      for (let j = 0; j < BLUR; j++) {
+        const t = Math.max(0, i / fps + (BLUR > 1 ? ((j + 0.5) / BLUR - 0.5) * 0.5 / fps : 0));
+        const png = await frame(page, t);
+        if (!ff.stdin.write(png)) await new Promise(r => ff.stdin.once('drain', r));
+      }
       if (++doneFrames % 120 === 0) {
         const el = (Date.now() - t0) / 1000;
         console.log(`${doneFrames}/${total} frames  ${el.toFixed(0)}s  eta ${(el / doneFrames * (total - doneFrames)).toFixed(0)}s`);

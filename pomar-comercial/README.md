@@ -1,6 +1,6 @@
 # Comerciais Pomar Distribuidora · motion graphics (60 s)
 
-## Versão de Natal (atual)
+## Versão de Natal
 
 Vídeo: `output/pomar-natal-comercial.mp4` (1920x1080, 60 fps, H.264 + AAC, 60 s). Sem falas: texto na tela e música calma.
 Trilha sozinha: `output/trilha-natal.wav` / `.m4a`, um arranjo original de "Noite Feliz" (domínio público, Franz Gruber, 1818)
@@ -30,7 +30,7 @@ Fonte do "Feliz Natal": Great Vibes (SIL Open Font License, `assets/fonts/OFL-Gr
 ## Versão original
 
 Vídeo: `output/pomar-distribuidora-comercial.mp4` (1920x1080, 60 fps, H.264 + AAC, 60 s).
-Sem narração e sem falas: só texto na tela e uma trilha calma original.
+Sem narração e sem falas: só texto na tela e uma trilha comercial original, animada (120 BPM).
 
 Também nesta pasta:
 
@@ -44,11 +44,11 @@ Também nesta pasta:
 |---|---|---|---|
 | 0:00 – 0:10 | Amanhecer no campo | Tudo começa no campo. | Um ponto laranja nasce no horizonte e vira sol com raios; colinas com grama ao vento sobem em camadas, mudas brotam no ritmo da música e pássaros cruzam o céu |
 | 0:09 – 0:20 | Pomar | Colhido no ponto certo. | O sol encolhe e vira a primeira laranja de uma laranjeira que cresce; folhas balançam, frutas amadurecem do verde ao dourado e ao laranja e caem numa caixa |
-| 0:19 – 0:30 | Variedade | Frutas, verduras e legumes / selecionados com cuidado | Uma folha gigante varre a tela; 14 hortifrútis ilustrados orbitam o texto em profundidade e caem numa caixa |
-| 0:29 – 0:38 | Entrega | Do pomar até você. | Uma íris abre a estrada; a caixa cai no caminhão, que sai com fundo em paralaxe |
+| 0:19 – 0:30 | Variedade | Frutas, verduras e legumes / selecionados com cuidado | Uma folha gigante varre a tela; 14 hortifrútis ilustrados orbitam o texto em profundidade e caem numa caixa vazada amarelo-esverdeada, igual às do galpão |
+| 0:29 – 0:38 | Entrega | Da Pomar até sua mesa. | Uma íris abre a estrada; a caixa entra pela porta lateral do caminhão baú da Pomar (com logo, contatos e arte de frutas como o caminhão real), a porta fecha e ele parte |
 | 0:38 – 0:43 | Rota | Cuidado em cada entrega. | Mapa com rota desenhada até Mercados, Restaurantes e Hortifrútis |
-| 0:42 – 0:48 | Valores | Qualidade, Frescor, Pontualidade | O ponto da rota cresce, preenche a tela e vira o primeiro de três círculos com ícones desenhados |
-| 0:47 – 1:00 | Assinatura | POMAR DISTRIBUIDORA / Do pomar até você. | Os três círculos voam para as formas do logo, que se revela em partes: caule, folhas, crescente |
+| 0:42 – 0:48 | Valores | Qualidade, Frota própria, Entrega rápida | O ponto da rota cresce, preenche a tela e vira o primeiro de três círculos com ícones desenhados |
+| 0:47 – 1:00 | Assinatura | POMAR DISTRIBUIDORA / Da Pomar até sua mesa. | Os três círculos voam para as formas do logo, que se revela em partes: caule, folhas, crescente |
 
 ## Natureza ao vento
 
@@ -60,7 +60,8 @@ Também nesta pasta:
 - a grama é feita de milhares de lâminas que dobram com o vento, em camadas de profundidade (fundo desfocado, primeiro plano escuro);
 - as mudas crescem, abrem as folhas no ritmo da música e se curvam ao vento;
 - céu em degradê, raios de sol, poeira na luz, pássaros, folhas caindo, nuvens, bokeh e desfoque de profundidade na cena das frutas,
-  vinheta suave e granulação leve de filme na finalização.
+  brilhos de luz (light leaks) nas transições, cintilado nas laranjas que amadurecem, sublinhado em pincel no lema,
+  desfoque de movimento (4 subquadros por quadro, obturador de 180°), vinheta suave e granulação leve de filme.
 
 ## O logo
 
@@ -71,9 +72,11 @@ e assim que a revelação termina a imagem inteira é exibida. O fundo do encerr
 
 ## Trilha
 
-Composição original em Ré maior, 72 BPM (1 compasso = 3,33 s), sintetizada do zero em `tools/music.py`:
-piano abafado, pad suave, baixo leve, marimba, sinos tipo celesta e um chocalho discreto na cena do caminhão.
-Brotos, frutas, caixas, pinos do mapa, os três valores e o logo caem em notas da música, usando os tempos exportados da própria animação.
+Composição original com tom de comercial, em Ré maior a 120 BPM (1 compasso = 2 s), sintetizada do zero em `tools/music_comercial.py`:
+violão dedilhado e batido, bateria pop leve (bumbo, palmas, estalos, chimbal, chocalho), baixo, piano, glockenspiel com refrão
+dobrado por um assobio, whooshes nas transições e um impacto quando o logo se completa (a música para meio tempo antes).
+Brotos, frutas, caixas, a porta do caminhão, pinos do mapa, os três valores e o logo caem na batida, usando os tempos exportados da própria animação.
+(A trilha calma anterior continua em `tools/music.py`.)
 Loudness final de -16 LUFS.
 
 ## Como gerar de novo
@@ -84,8 +87,8 @@ Requisitos: Node 18+ com Playwright (Chromium), Python 3 com numpy e scipy, ffmp
 cd pomar-comercial
 python3 tools/logo_parts.py assets/logo/logo-original.png assets/logo 1.25   # camadas do logo
 node tools/render.cjs cues tools/cues.json                                    # tempos da animação
-python3 tools/music.py tools/cues.json output/trilha-pomar.wav                # trilha
-node tools/render.cjs video /tmp/video.mp4 60 3                               # quadros 60 fps
+python3 tools/music_comercial.py tools/cues.json output/trilha-pomar.wav     # trilha
+BLUR=4 node tools/render.cjs video /tmp/video.mp4 60 3                        # 60 fps com desfoque de movimento
 bash tools/mux.sh /tmp/video.mp4 output/trilha-pomar.wav output/pomar-distribuidora-comercial.mp4
 ```
 

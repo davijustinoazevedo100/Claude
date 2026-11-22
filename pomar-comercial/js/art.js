@@ -321,20 +321,31 @@ function treeFruit(parent, x, y, r = 36, ripe = false) {
 
 /* green perforated plastic crate, typical of produce distribution; origin = bottom centre */
 function crate(parent, { w = 300, h = 150 } = {}) {
+  // perforated yellow-green plastic crate, like the ones in the Pomar warehouse
   ensureGrads();
-  const g = el('g', {}, parent);
-  el('ellipse', { cx: 0, cy: 3, rx: w * 0.58, ry: 13, fill: '#05301A', opacity: 0.18 }, g);
-  el('rect', { x: -w / 2, y: -h, width: w, height: h, rx: 16, fill: 'url(#gCrate)' }, g);
-  el('rect', { x: -w / 2, y: -h, width: w, height: 26, rx: 12, fill: C.greenShade }, g);
-  el('rect', { x: -w / 2 + 10, y: -h + 3, width: w - 20, height: 4, rx: 2, fill: '#fff', opacity: 0.25 }, g);
-  el('rect', { x: -38, y: -h + 7, width: 76, height: 12, rx: 6, fill: C.greenDeep }, g);
-  const cols = 6, rows = 2, hw = (w - 56) / cols - 12;
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const x = -w / 2 + 28 + c * (hw + 12) + 6, y = -h + 44 + r * 44;
-    el('rect', { x, y, width: hw, height: 28, rx: 9, fill: '#03421F' }, g);
-    el('rect', { x, y: y + 20, width: hw, height: 8, rx: 4, fill: '#0B8E46', opacity: 0.6 }, g);
+  if (!document.getElementById('gCrateLime')) {
+    const g0 = el('linearGradient', { id: 'gCrateLime', x1: 0, y1: 0, x2: 0, y2: 1 }, DEFS);
+    [[0, '#DCE87A'], [0.5, '#C7D75C'], [1, '#AFC046']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, g0));
   }
-  el('rect', { x: -w / 2, y: -10, width: w, height: 10, rx: 5, fill: C.greenShade }, g);
+  const g = el('g', {}, parent);
+  el('ellipse', { cx: 0, cy: 3, rx: w * 0.58, ry: 13, fill: '#2A3010', opacity: 0.2 }, g);
+  el('rect', { x: -w / 2, y: -h, width: w, height: h, rx: 12, fill: 'url(#gCrateLime)' }, g);
+  el('rect', { x: -w / 2, y: -h, width: w, height: 22, rx: 10, fill: '#B9CA4E' }, g);
+  el('rect', { x: -w / 2 + 8, y: -h + 3, width: w - 16, height: 4, rx: 2, fill: '#F4F8D2', opacity: 0.7 }, g);
+  el('rect', { x: -w * 0.13, y: -h + 6, width: w * 0.26, height: 11, rx: 5.5, fill: '#5E6B1C' }, g);
+  const rows = 3, inner = h - 34, rh = inner / rows - 7, cols = 9, cw = (w - 30) / cols - 5;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    if (r === 1 && c >= 3 && c <= 5) continue;                     // label plate in the middle
+    const x = -w / 2 + 15 + c * (cw + 5) + 2.5, y = -h + 28 + r * (rh + 7);
+    el('rect', { x, y, width: cw, height: rh, rx: Math.min(4, cw / 3), fill: '#66741F' }, g);
+    el('rect', { x, y: y + rh * 0.6, width: cw, height: rh * 0.4, rx: 2, fill: '#8E9E34', opacity: 0.8 }, g);
+  }
+  const lx = -w / 2 + 15 + 3 * (cw + 5), ly = -h + 28 + (rh + 7);
+  el('rect', { x: lx, y: ly, width: 3 * (cw + 5) - 5, height: rh, rx: 3, fill: '#EEF3C6' }, g);
+  const t = el('text', { x: lx + (3 * (cw + 5) - 5) / 2, y: ly + rh * 0.72, 'text-anchor': 'middle', 'font-family': 'Outfit', 'font-weight': 700,
+    'font-size': Math.max(8, rh * 0.62), fill: '#2F6B2E', 'letter-spacing': 1 }, g);
+  t.textContent = 'POMAR';
+  el('rect', { x: -w / 2, y: -8, width: w, height: 8, rx: 4, fill: '#A3B43E' }, g);
   return g;
 }
 
@@ -373,42 +384,133 @@ function tree(parent, x, y, { s = 1, light = false } = {}) {
   return { n, trunk, canopy, parts };
 }
 
-/* side-view box truck, facing right; origin = ground under the middle */
-function truck(parent, x, y, logoHref) {
-  const n = N(parent, { x, y });
-  el('ellipse', { cx: -40, cy: 4, rx: 400, ry: 14, fill: '#000', opacity: 0.13 }, n.el);
-  const body = N(n.el);
+/* the Pomar refrigerated box truck (white box with the brand, side door, fruit art), facing right; origin = ground */
+function pomarTruck(parent, x, y, scale = 0.85) {
+  ensureGrads();
+  const n = N(parent, { x, y, s: scale });
+  const g = n.el;
+  const lg = (id, stops, x2 = 0, y2 = 1) => {
+    if (document.getElementById(id)) return `url(#${id})`;
+    const gr = el('linearGradient', { id, x1: 0, y1: 0, x2, y2 }, DEFS);
+    stops.forEach(([o, c, a = 1]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, gr));
+    return `url(#${id})`;
+  };
+  el('ellipse', { cx: -170, cy: 6, rx: 820, ry: 22, fill: '#1B2B22', opacity: 0.22 }, g);
+  const body = N(g);
   const b = body.el;
-  el('rect', { x: -420, y: -96, width: 660, height: 34, rx: 10, fill: C.asphalt }, b);
-  // cargo box: paper colour = logo background, so the logo image sits seamlessly
-  el('rect', { x: -430, y: -360, width: 560, height: 272, rx: 20, fill: '#DCE4DE' }, b);
-  el('rect', { x: -430, y: -366, width: 560, height: 266, rx: 20, fill: C.paper }, b);
-  el('rect', { x: -430, y: -146, width: 560, height: 22, fill: C.green }, b);
-  el('rect', { x: -430, y: -124, width: 560, height: 8, fill: C.orange }, b);
-  el('image', { href: logoHref, x: -418, y: -350, width: 200, height: 200 }, b);
-  const tx = el('text', { x: -210, y: -248, 'font-family': 'Outfit', 'font-weight': 700, 'font-size': 54, fill: C.greenShade, 'letter-spacing': 5 }, b);
-  tx.textContent = 'POMAR';
-  const tx2 = el('text', { x: -208, y: -210, 'font-family': 'Outfit', 'font-weight': 500, 'font-size': 20.5, fill: C.orange, 'letter-spacing': 6.2 }, b);
-  tx2.textContent = 'DISTRIBUIDORA';
-  // cab
-  toned(b, q => el('path', { d: 'M140,-62 L140,-268 C140,-280 148,-288 160,-288 L236,-288 C252,-288 262,-282 270,-268 L318,-176 C324,-164 326,-156 326,-144 L326,-62 Z' }, q), C.orange, C.orangeShade, -10, -6);
-  el('path', { d: 'M168,-266 L236,-266 C246,-266 252,-262 258,-252 L292,-190 L168,-190 Z', fill: '#DDF1F4' }, b);
-  el('path', { d: 'M184,-266 L210,-266 L176,-190 L168,-190 L168,-230 Z', fill: '#fff', opacity: 0.6 }, b);
-  stroke('M162,-176 L162,-80', C.orangeShade, 4, b, { opacity: 0.8 });
-  el('rect', { x: 176, y: -170, width: 30, height: 9, rx: 4.5, fill: C.orangeShade }, b);
-  el('rect', { x: 314, y: -132, width: 18, height: 26, rx: 6, fill: '#FFE08A' }, b);
-  el('rect', { x: 300, y: -84, width: 40, height: 22, rx: 8, fill: C.asphalt }, b);
+  const ink = '#24312A', paper = C.paper;
+  // chassis, under-run guard, fuel tank
+  el('rect', { x: -900, y: -160, width: 1470, height: 34, rx: 8, fill: '#2B3339' }, b);
+  for (const yy of [-140, -116]) el('rect', { x: -500, y: yy, width: 640, height: 8, rx: 4, fill: '#A3ACB1' }, b);
+  el('rect', { x: 170, y: -154, width: 130, height: 48, rx: 14, fill: lg('tankG2', [[0, '#E4E9EC'], [0.5, '#B8C1C6'], [1, '#7E8A91']]) }, b);
+  // wheel arches
+  for (const ax of [-720, -580, 420]) el('path', { d: `M${ax - 74},-62 A74,74 0 0 1 ${ax + 74},-62 Z`, fill: '#1A2126' }, b);
+  // refrigerated box (paper white = same as the logo background, so the logo sits seamlessly)
+  el('rect', { x: -924, y: -528, width: 1232, height: 382, rx: 12, fill: '#E3E7EA' }, b);
+  el('rect', { x: -920, y: -524, width: 1224, height: 374, rx: 10, fill: paper }, b);
+  el('rect', { x: -920, y: -524, width: 1224, height: 16, rx: 8, fill: '#E7EAEC' }, b);
+  el('rect', { x: -920, y: -172, width: 1224, height: 22, fill: lg('boxFoot', [[0, '#E3E7EA'], [1, '#C9D0D4']]) }, b);
+  el('rect', { x: -920, y: -524, width: 12, height: 374, fill: '#E1E5E8' }, b);
+  for (const sx of [-180, 70, 150, 230]) el('rect', { x: sx, y: -506, width: 2, height: 334, fill: '#E5E8EA' }, b);
+  // reefer unit on the front wall
+  el('rect', { x: 296, y: -512, width: 38, height: 86, rx: 8, fill: '#C3CACE' }, b);
+  for (let i = 0; i < 5; i++) el('rect', { x: 302, y: -500 + i * 14, width: 26, height: 5, rx: 2, fill: '#9AA5AB' }, b);
+  // brand: logo, wordmark, contacts
+  el('image', { href: 'assets/logo/logo-238.png', x: -910, y: -508, width: 238 / scale, height: 238 / scale }, b);
+  el('text', { x: -618, y: -318, 'font-family': 'Outfit', 'font-weight': 800, 'font-size': 132, 'letter-spacing': -1, fill: C.greenShade }, b).textContent = 'POMAR';
+  el('text', { x: -613, y: -258, 'font-family': 'Outfit', 'font-weight': 700, 'font-size': 36, 'letter-spacing': 9.5, fill: C.greenShade }, b).textContent = 'DISTRIBUIDORA';
+  el('circle', { cx: -888, cy: -209, r: 9, fill: C.greenShade }, b);
+  el('path', { d: 'M-892,-214 q2,-2 4,0 l1,3 q-1,2 1,4 q2,2 4,1 l3,1 q2,2 0,4 q-6,3 -11,-2 q-5,-5 -2,-11 Z', fill: '#fff', transform: 'translate(0,1)' }, b);
+  el('text', { x: -872, y: -202, 'font-family': 'Outfit', 'font-weight': 600, 'font-size': 20, fill: ink }, b).textContent = '(27) 3183-5670';
+  el('rect', { x: -897, y: -191, width: 18, height: 18, rx: 5, fill: 'none', stroke: C.greenShade, 'stroke-width': 2.5 }, b);
+  el('circle', { cx: -888, cy: -182, r: 4.2, fill: 'none', stroke: C.greenShade, 'stroke-width': 2.2 }, b);
+  el('text', { x: -872, y: -175, 'font-family': 'Outfit', 'font-weight': 500, 'font-size': 19, fill: ink }, b).textContent = '@distribuidorapomar';
+  const qr = el('g', { transform: 'translate(-668,-226)' }, b);
+  el('rect', { x: 0, y: 0, width: 54, height: 54, fill: '#fff' }, qr);
+  let seed = 11;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) {
+    const finder = (i < 3 && j < 3) || (i > 5 && j < 3) || (i < 3 && j > 5);
+    if (!finder && rnd() > 0.5) el('rect', { x: 2 + i * 5.6, y: 2 + j * 5.6, width: 5.6, height: 5.6, fill: ink }, qr);
+  }
+  for (const [fx, fy] of [[2, 2], [35.6, 2], [2, 35.6]]) {
+    el('rect', { x: fx, y: fy, width: 16.8, height: 16.8, fill: ink }, qr);
+    el('rect', { x: fx + 2.8, y: fy + 2.8, width: 11.2, height: 11.2, fill: '#fff' }, qr);
+    el('rect', { x: fx + 5.6, y: fy + 5.6, width: 5.6, height: 5.6, fill: ink }, qr);
+  }
+  // side door with the cargo behind it
+  const DX = -110, DW = 150, DY = -490, DH = 318;
+  const interior = el('g', {}, b);
+  el('rect', { x: DX, y: DY, width: DW, height: DH, fill: '#232B30' }, interior);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) {
+    const cx = DX + 10 + c * 68, cy = DY + 12 + r * 76;
+    el('rect', { x: cx, y: cy, width: 62, height: 66, rx: 5, fill: '#8D9C38' }, interior);
+    for (let k = 0; k < 3; k++) el('rect', { x: cx + 6 + k * 18, y: cy + 14, width: 13, height: 38, rx: 3, fill: '#55611C' }, interior);
+  }
+  el('rect', { x: DX, y: DY, width: DW, height: DH, fill: '#000', opacity: 0.25 }, interior);
+  const cargo = el('g', {}, b);                                   // crates flying in are drawn here
+  el('rect', { x: DX - 6, y: DY - 6, width: DW + 12, height: DH + 12, rx: 6, fill: 'none', stroke: '#C3C9CD', 'stroke-width': 5 }, b);
+  const door = N(b, { x: DX, y: DY, sx: 1 });
+  el('rect', { x: 0, y: 0, width: DW, height: DH, fill: paper, stroke: '#CED4D8', 'stroke-width': 3 }, door.el);
+  el('rect', { x: 0, y: 0, width: DW, height: DH, fill: lg('doorShade', [[0, '#000', 0.12], [1, '#000', 0]], 1, 0) }, door.el);
+  for (const hy of [30, DH / 2, DH - 40]) el('rect', { x: -6, y: hy, width: 14, height: 22, rx: 3, fill: '#9AA4AA' }, door.el);
+  for (const bx of [DW - 34, DW - 18]) el('rect', { x: bx, y: 12, width: 6, height: DH - 24, rx: 3, fill: '#B2BAC0' }, door.el);
+  el('rect', { x: DW - 42, y: DH / 2 - 8, width: 34, height: 16, rx: 5, fill: '#8C979D' }, door.el);
+  // fruit illustration (pineapple, grapes, citrus) like the truck livery
+  const art = el('g', {}, b);
+  const cid = uid('pine');
+  el('ellipse', { cx: 236, cy: -292, rx: 46, ry: 66 }, el('clipPath', { id: cid }, DEFS));
+  for (const [rot, len] of [[-32, 84], [-14, 104], [0, 118], [14, 104], [32, 84], [-50, 60], [50, 60]])
+    el('path', { d: `M236,-352 q${-8 + rot * 0.3},${-len * 0.5} ${rot * 0.9},${-len} q${10 + rot * 0.2},${len * 0.5} ${-rot * 0.9 + 4},${len}`, fill: '#3BAA5A', stroke: '#0E7A3A', 'stroke-width': 4, 'stroke-linejoin': 'round', transform: `rotate(${rot * 0.6} 236 -352)` }, art);
+  el('ellipse', { cx: 236, cy: -292, rx: 46, ry: 66, fill: '#FFCB4E', stroke: '#E8901C', 'stroke-width': 6 }, art);
+  const hatch = el('g', { 'clip-path': `url(#${cid})` }, art);
+  for (let i = -4; i <= 4; i++) {
+    el('path', { d: `M${236 + i * 24 - 70},-370 l140,160`, stroke: '#E8901C', 'stroke-width': 3.5, fill: 'none' }, hatch);
+    el('path', { d: `M${236 + i * 24 + 70},-370 l-140,160`, stroke: '#E8901C', 'stroke-width': 3.5, fill: 'none' }, hatch);
+  }
+  for (const [gx, gy] of [[90, -350], [120, -350], [150, -350], [105, -322], [135, -322], [120, -294], [90, -294], [105, -266]])
+    el('circle', { cx: gx, cy: gy, r: 15, fill: '#E9F5EC', stroke: '#1F8A3C', 'stroke-width': 4 }, art);
+  el('path', { d: 'M120,-366 q4,-24 22,-36', stroke: '#1F8A3C', 'stroke-width': 4, fill: 'none', 'stroke-linecap': 'round' }, art);
+  leaf(art, { x: 136, y: -392, len: 40, w: 13, rot: -20, fill: '#3BAA5A', vein: null });
+  el('circle', { cx: 150, cy: -222, r: 42, fill: '#FFE2B4', stroke: '#F07C1E', 'stroke-width': 6 }, art);
+  el('circle', { cx: 150, cy: -222, r: 29, fill: 'none', stroke: '#F7A64A', 'stroke-width': 3 }, art);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; el('path', { d: `M150,-222 l${(Math.cos(a) * 28).toFixed(1)},${(Math.sin(a) * 28).toFixed(1)}`, stroke: '#F7A64A', 'stroke-width': 3 }, art); }
+  // cab (white, logo on the door)
+  el('path', { d: 'M330,-482 L330,-498 Q330,-508 344,-508 L512,-508 Q530,-508 536,-494 L542,-482 Z', fill: '#E4E8EB' }, b);
+  el('path', { d: 'M318,-150 L318,-456 Q318,-482 344,-482 L522,-482 Q550,-482 558,-454 L580,-262 Q584,-236 584,-208 L584,-150 Z', fill: lg('cabW', [[0, '#FBFBFB'], [0.7, paper], [1, '#E3E7EA']]) }, b);
+  el('path', { d: 'M352,-458 L500,-458 Q518,-458 523,-440 L536,-334 L352,-334 Z', fill: lg('cabGlass', [[0, '#6E8796'], [1, '#26343D']]) }, b);
+  el('path', { d: 'M372,-458 L404,-458 L366,-334 L352,-334 L352,-400 Z', fill: '#fff', opacity: 0.2 }, b);
+  el('path', { d: 'M550,-456 L574,-262 L584,-262 L560,-460 Z', fill: '#2A3640' }, b);
+  el('path', { d: 'M344,-322 L344,-160 M344,-322 L540,-322', stroke: '#C9CFD3', 'stroke-width': 3, fill: 'none' }, b);
+  el('rect', { x: 358, y: -306, width: 34, height: 8, rx: 4, fill: '#9AA4AA' }, b);
+  el('image', { href: 'assets/logo/logo-60.png', x: 376, y: -296, width: 60 / scale, height: 60 / scale }, b);
+  el('text', { x: 446, y: -248, 'font-family': 'Outfit', 'font-weight': 800, 'font-size': 26, fill: C.greenShade }, b).textContent = 'POMAR';
+  el('text', { x: 447, y: -232, 'font-family': 'Outfit', 'font-weight': 700, 'font-size': 8.2, 'letter-spacing': 1.9, fill: C.greenShade }, b).textContent = 'DISTRIBUIDORA';
+  el('path', { d: 'M578,-440 L604,-446 L604,-330', stroke: '#2B3339', 'stroke-width': 5, fill: 'none' }, b);
+  el('rect', { x: 598, y: -432, width: 18, height: 76, rx: 6, fill: '#2B3339' }, b);
+  el('rect', { x: 540, y: -206, width: 54, height: 74, rx: 10, fill: '#2B3339' }, b);
+  el('rect', { x: 566, y: -240, width: 22, height: 28, rx: 6, fill: '#FFF4D2' }, b);
+  el('rect', { x: 348, y: -156, width: 54, height: 10, rx: 3, fill: '#2B3339' }, b);
+  el('rect', { x: 352, y: -132, width: 46, height: 9, rx: 3, fill: '#2B3339' }, b);
+  el('rect', { x: -932, y: -232, width: 12, height: 40, rx: 3, fill: '#D0312D' }, b);
+  // wheels (rear tandem with dual tyres, front single)
   const wheels = [];
-  for (const wx of [-300, -176, 226]) {
-    const w = el('g', { transform: `translate(${wx},-44)` }, n.el);
-    el('circle', { r: 46, fill: C.tire }, w);
-    el('circle', { r: 24, fill: '#DADFDC' }, w);
+  for (const wx of [-720, -580, 420]) {
+    const w = el('g', { transform: `translate(${wx},-62)` }, g);
+    el('circle', { r: 62, fill: '#181F24' }, w);
+    el('circle', { r: 55, fill: 'none', stroke: '#2B363D', 'stroke-width': 5, 'stroke-dasharray': '8 7' }, w);
+    el('circle', { r: 37, fill: 'url(#gRim)' }, w);
     const spin = N(w);
-    for (let i = 0; i < 5; i++) { const a = i * 72 * Math.PI / 180; el('circle', { cx: Math.cos(a) * 14, cy: Math.sin(a) * 14, r: 3.4, fill: '#8C9690' }, spin.el); }
-    el('circle', { r: 6, fill: '#8C9690' }, w);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; el('circle', { cx: Math.cos(a) * 23, cy: Math.sin(a) * 23, r: 4.2, fill: '#6C7A82' }, spin.el); }
+    el('path', { d: 'M-30,-8 L30,8', stroke: '#E8EDF0', 'stroke-width': 3, opacity: 0.5 }, spin.el);
+    el('circle', { r: 12, fill: '#56626A' }, w);
     wheels.push(spin);
   }
-  return { n, body, wheels };
+  if (!document.getElementById('gRim')) {
+    const gr = el('radialGradient', { id: 'gRim', cx: 0.45, cy: 0.4, r: 0.6 }, DEFS);
+    [[0, '#F2F5F7'], [0.7, '#B9C2C7'], [1, '#8A969D']].forEach(([o, c]) => el('stop', { offset: o, 'stop-color': c }, gr));
+  }
+  return { n, body, wheels, door, cargo, doorBox: [DX, DY, DW, DH] };
 }
 
 function cloud(parent, x, y, s = 1) {

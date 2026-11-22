@@ -5,7 +5,7 @@
   gsap.registerPlugin(DrawSVGPlugin, CustomEase);
 
   const W = 1920, H = 1080, DUR = 60;
-  const BEAT = 60 / 72, BAR = BEAT * 4, E8 = BEAT / 2;      // music: 72 BPM, 4/4
+  const BEAT = 60 / 120, BAR = BEAT * 4, E8 = BEAT / 2;     // music: 120 BPM, 4/4 (1 bar = 2 s)
   const bar = (n, beat = 0) => (n - 1) * BAR + beat * BEAT;
 
   // geometry of the ORIGINAL logo resampled 1.25x (tools/logo_parts.py → logo-geo.json)
@@ -54,16 +54,32 @@
         el('tspan', { fill: dot }, t).textContent = '.';
       } else t.textContent = w;
       const wl = t.getComputedTextLength();
-      words.push({ n, t, off: cx }); cx += wl + sp;
+      words.push({ n, t, off: cx, wl }); cx += wl + sp;
     }
     const total = cx - sp;
     const x0 = anchor === 'middle' ? x - total / 2 : anchor === 'end' ? x - total : x;
     for (const w of words) { w.t.setAttribute('x', x0 + w.off); w.t.setAttribute('y', y); }
     el('rect', { x: x0 - size, y: y - size * 1.1, width: total + size * 2, height: size * 1.52 }, cp);
-    return { g, words: words.map(w => w.n), size, x0, width: total };
+    return { g, words: words.map(w => w.n), size, x0, width: total, spans: words.map(w => [x0 + w.off, w.wl]) };
   }
   const showWords = (ln, t, dur = 1.1, stagger = 0.075) => tl.to(ln.words, { y: 0, duration: dur, ease: 'power4.out', stagger }, t);
   const hideWords = (ln, t, dur = 0.65, stagger = 0.045) => tl.to(ln.words, { y: -ln.size * 1.45, duration: dur, ease: 'power3.in', stagger }, t);
+
+  /* orange brush underline, drawn on with DrawSVG */
+  function swash(parent, x1, x2, y, w = 9) {
+    const d = `M${R1(x1)},${y} C${R1(x1 + (x2 - x1) * 0.3)},${y + 9} ${R1(x1 + (x2 - x1) * 0.7)},${y - 5} ${R1(x2)},${y + 1}`;
+    return stroke(d, C.orange, w, parent, { opacity: 0.95 });
+  }
+  /* warm light leak sweeping across a transition (screen-blended) */
+  const leakL = el('g', { style: 'mix-blend-mode:screen' }, svg);
+  function leak(t0, dur, x0, x1, y, color = '#FFB868', r = 700, peak = 0.5) {
+    const n = N(leakL, { x: x0, y, o: 0 });
+    el('circle', { r, fill: radGrad(uid('lk'), [[0, color, 0.95], [0.4, color, 0.4], [1, color, 0]]) }, n.el);
+    tl.to(n, { x: x1, duration: dur, ease: 'sine.inOut' }, t0);
+    tl.to(n, { o: peak, duration: dur * 0.4, ease: 'sine.out' }, t0);
+    tl.to(n, { o: 0, duration: dur * 0.6, ease: 'sine.in' }, t0 + dur * 0.4);
+    return n;
+  }
 
   function yOnPath(path, x) {
     const L = path.getTotalLength();
@@ -141,24 +157,24 @@
   const motesK = { a: 0 };
   const h1 = textLine(s1.w, 'Tudo começa no campo.', { x: 960, y: 250, size: 96 });
 
-  tl.to(sun1, { s: 0.1, duration: 0.8, ease: 'back.out(3)' }, 0.42);
+  tl.to(sun1, { s: 0.1, duration: 0.8, ease: 'back.out(3)' }, 0.5);
   tl.fromTo(horizon, { drawSVG: '50% 50%' }, { drawSVG: '0% 100%', duration: 1.8, ease: 'power2.inOut' }, 0.95);
   tl.to(sun1, { y: 590, duration: 3.1, ease: 'power2.inOut' }, 2.35);
   tl.to(sun1, { s: 1, duration: 3.1, ease: 'swing' }, 2.35);
   tl.to(glow, { s: 1, o: 1, duration: 3.4, ease: 'soft' }, 2.7);
   tl.to(rays, { o: 0.9, duration: 3.2, ease: 'sine.inOut' }, 3.4);
   tl.to(motesK, { a: 1, duration: 2.5, ease: 'none' }, 3.6);
-  hills.forEach((h, i) => tl.to(h, { y: 0, duration: 2.3, ease: 'soft' }, bar(2) + i * 0.3));
+  hills.forEach((h, i) => tl.to(h, { y: 0, duration: 2.3, ease: 'soft' }, bar(2, 3) + i * 0.3));
   tl.to(horizon, { opacity: 0, duration: 0.6, ease: 'none' }, 4.2);
   showWords(h1, 4.6);
   // big sprouts open on the music grid (8ths); the field follows in a wave
   big.forEach((sp, i) => {
-    const t = bar(2, 2.5) + i * E8;
+    const t = bar(3, 3) + i * BEAT;
     tl.to(sp, { g: 1, duration: 0.62, ease: 'power2.out' }, t - 0.36);
     tl.to(sp, { open: 1, duration: 0.85, ease: 'back.out(2.1)' }, t - 0.06);
     CUES.sprouts.push(t);
   });
-  [0, 1, 2, 3].forEach(i => CUES.sproutsBack.push(bar(2, 2.75) + i * BEAT));
+  [0, 1, 2, 3].forEach(i => CUES.sproutsBack.push(bar(3, 3.5) + i * BEAT));
   [...cropList, ...small].forEach(sp => {
     tl.to(sp, { g: 1, duration: 0.7, ease: 'power2.out' }, sp.t);
     tl.to(sp, { open: 1, duration: 0.8, ease: 'back.out(2)' }, sp.t + 0.32);
@@ -241,15 +257,20 @@
   // fruits appear unripe on the beat, then ripen: green -> golden -> orange
   const ripen = [...fruitsA.slice(1), ...fruitsB];
   ripen.forEach((f, i) => {
-    const t = bar(4, 1) + i * E8 * 0.5;
+    const t = bar(6, 1.5) + i * E8;
     CUES.fruits.push(t + 0.06);
     tl.to(f, { s: 1, duration: 0.7, ease: 'back.out(2.4)' }, t);
     const tr = 12.5 + i * 0.16;
     tl.to(f.gold, { o: 1, duration: 0.6, ease: 'sine.inOut' }, tr);
     tl.to(f.ripe, { o: 1, duration: 0.75, ease: 'sine.inOut' }, tr + 0.5);
+    f.glintT = tr + 1.0;
   });
   showWords(h2a, 11.1);
   showWords(h2b, 11.45);
+  const u2 = swash(s2.w, h2b.x0, h2b.x0 + h2b.width - 18, 628);
+  tl.fromTo(u2, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.6, ease: 'power2.inOut' }, 12.3);
+  tl.to(u2, { opacity: 0, duration: 0.4, ease: 'none' }, 18.3);
+  const glintEl = el('path', { fill: '#FFF6D6' }, s2.w);
   tl.to(s2, { s: 1.03, duration: 9, ease: 'sine.inOut' }, 10);
 
   // harvest: oranges drop from their branches into the crate
@@ -257,7 +278,7 @@
   const lowFirst = fruitsA.slice(1).sort((a, b) => treeA.anchorXY(b.k, 16)[1] - treeA.anchorXY(a.k, 16)[1]).slice(0, 4);
   const drops = [fruitsA[0], ...lowFirst].map((f, i) => [f, 1094 + i * 46]);
   drops.forEach(([f, sx], i) => {
-    const land = bar(6) + i * E8, t = land - 0.62;               // each orange lands on an 8th
+    const land = bar(9, 1) + i * BEAT, t = land - 0.62;         // each orange lands on a beat
     f.hangT = t;
     CUES.drops.push(land);
     const [ax, ay] = treeA.anchorXY(f.k, t);
@@ -278,9 +299,9 @@
   el('path', { d: leafPath(4600, 1750), fill: C.greenDeep }, leafB.el);
   stroke('M-2100,0 Q0,-60 2100,0', '#0B7443', 18, leafB.el);
   const sweep = { x: 3420, y: -740, duration: 1.6, ease: 'sine.inOut' };
-  tl.set(leafA, { o: 1 }, 18.75); tl.to(leafA, sweep, 18.75);
-  tl.set(leafB, { o: 1 }, 18.92); tl.to(leafB, sweep, 18.92);
-  const COVER = 18.92 + 0.8;
+  tl.set(leafA, { o: 1 }, 19.0); tl.to(leafA, sweep, 19.0);
+  tl.set(leafB, { o: 1 }, 19.2); tl.to(leafB, sweep, 19.2);
+  const COVER = 19.2 + 0.8;                                      // = bar 11
   tl.set(leafA, { o: 0 }, COVER);
   tl.set(s2, { o: 0 }, COVER);
   tl.set(bgRect, { attr: { fill: C.greenDeep } }, COVER);
@@ -326,7 +347,7 @@
   /* ---- S3 → S4: produce falls into a crate; the crate drops, an iris opens on the road */
   const crate3 = N(top, { x: 960, y: 850, s: 0 });
   crate(crate3.el);
-  tl.to(crate3, { s: 1, duration: 0.6, ease: 'back.out(1.8)' }, 28.45);
+  tl.to(crate3, { s: 1, duration: 0.6, ease: 'back.out(1.8)' }, 28.5);
   items.forEach(it => tl.set(it.n, { o: 0 }, 29.18));
   tl.to(crate3, { y: 1420, duration: 0.65, ease: 'power2.in' }, 29.3);
   tl.to(crate3, { r: 8, duration: 0.65, ease: 'sine.in' }, 29.3);
@@ -364,12 +385,14 @@
   for (let x = -200; x < 2200; x += 200) el('rect', { x, y: 943, width: 86, height: 8, rx: 4, fill: '#F2F2EC' }, dashes.el);
   el('rect', { x: -10, y: 990, width: W + 20, height: 100, fill: linGrad('field4', [[0, '#13A050'], [1, '#077D39']]) }, s4a.el);
   const grassRoad = new Grass(s4a.el, { seed: 91, x0: -80, x1: 2520, ground: () => 998, count: 560, h: [12, 44], w: [2, 3.8], colors: ['#0B8A40', '#14A050', '#08743A', '#2BB463'], lean: 0.12 });
-  const crate4 = N(s4a.el, { x: 760, y: -200 });
+  const TRUCK_X = 1094;
+  const trk = pomarTruck(s4a.el, TRUCK_X, 952, 0.85);
+  trk.door.sx = 0.1;                                              // side door open: crates visible inside
+  const crate4 = N(trk.cargo, { x: -520, y: -1300, s: 1 });
   crate(crate4.el, { w: 240, h: 120 });
-  const trk = truck(s4a.el, 830, 950, 'assets/logo/logo-200.png');
-  trk.n.s = 1.1;
-  const h4 = textLine(s4a.el, 'Do pomar até você.', { x: 960, y: 196, size: 96 });
-  const drive = { t0: 31.15, ramp: 1.5, v: 380 };
+  const h4 = textLine(s4a.el, 'Da Pomar até sua mesa.', { x: 960, y: 196, size: 96 });
+  const u4 = (() => { const [a] = h4.spans[3], [b, bw] = h4.spans[4]; return swash(s4a.el, a - 4, b + bw - 22, 222); })();
+  const drive = { t0: 31.5, ramp: 1.5, v: 380 };
   const driveDist = t => {
     const u = Math.max(0, Math.min(1, (t - drive.t0) / drive.ramp));
     const ramp = drive.v * drive.ramp * (u * u * u - u * u * u * u / 2);
@@ -380,14 +403,21 @@
   tl.to(iris, { r: 1560, duration: 1.0, ease: 'power3.inOut' }, 29.3);
   tl.set(bgRect, { attr: { fill: C.sky } }, 30.35);
   tl.set(s3, { o: 0 }, 30.35);
-  tl.to(crate4, { y: 760, duration: 0.65, ease: 'power1.in' }, 30.0);           // gravity: lands at 30.65
-  tl.set(crate4, { o: 0 }, 30.7);
-  tl.to(trk.body, { y: 10, duration: 0.09, ease: 'power2.out' }, 30.62);
-  tl.to(trk.body, { y: 0, duration: 0.9, ease: 'elastic.out(1,0.32)' }, 30.71);
+  // a crate arcs in through the open side door, the door closes, the truck leaves
+  const CL = bar(16, 1);                                          // 30.5
+  tl.to(crate4, { x: -35, duration: 0.62, ease: 'power1.out' }, CL - 0.62);
+  tl.to(crate4, { y: -250, duration: 0.62, ease: 'power2.in' }, CL - 0.62);
+  tl.to(crate4, { s: 0.55, r: 6, duration: 0.62, ease: 'sine.in' }, CL - 0.62);
+  tl.to(trk.door, { sx: 1, duration: 0.42, ease: 'power2.inOut' }, CL + 0.18);
+  tl.set(crate4, { o: 0 }, CL + 0.62);
+  tl.to(trk.body, { y: 6, duration: 0.07, ease: 'power2.out' }, CL + 0.58);
+  tl.to(trk.body, { y: 0, duration: 0.8, ease: 'elastic.out(1,0.35)' }, CL + 0.65);
   showWords(h4, 31.35);
-  tl.to(trk.n, { x: 930, duration: 5.6, ease: 'sine.inOut' }, 31.6);
+  tl.fromTo(u4, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.55, ease: 'power2.inOut' }, 32.2);
+  tl.to(trk.n, { x: TRUCK_X + 90, duration: 5.4, ease: 'sine.inOut' }, 31.8);
   hideWords(h4, 36.9);
-  tl.to(trk.n, { x: 2700, duration: 1.25, ease: 'power2.in' }, 37.2);
+  tl.to(u4, { opacity: 0, duration: 0.4, ease: 'none' }, 36.9);
+  tl.to(trk.n, { x: 2900, duration: 1.3, ease: 'power2.in' }, 37.1);
 
   /* ================================================================ S4b · Cuidado em cada entrega (38–43 s) */
   const map = N(s4.w, { y: 1120 });
@@ -447,10 +477,10 @@
   const coverL = el('g', {}, top);
   const cover = N(coverL, { x: 1592, y: 432, s: 0 });
   el('circle', { r: 16, fill: C.orange }, cover.el);
-  tl.set(cover, { s: 1 }, 42.5);
-  tl.set(dot, { o: 0 }, 42.5);
-  tl.to(cover, { s: 112, duration: 0.85, ease: 'power2.in' }, 42.5);
-  const SWAP5 = 43.35;
+  tl.set(cover, { s: 1 }, 42.65);
+  tl.set(dot, { o: 0 }, 42.65);
+  tl.to(cover, { s: 112, duration: 0.85, ease: 'power2.in' }, 42.65);
+  const SWAP5 = bar(22, 3);                                       // 43.5
   tl.set(s4, { o: 0 }, SWAP5);
   tl.to(vignette, { o: 0, duration: 0.9, ease: 'sine.inOut' }, SWAP5);
   tl.set(bgRect, { attr: { fill: C.paper } }, SWAP5);
@@ -466,6 +496,10 @@
     folha(p) {
       return [stroke('M-36,36 C-46,-14 -6,-52 44,-48 C48,0 8,44 -36,36 Z', '#fff', 9, p), stroke('M-36,36 C-10,10 10,-14 30,-34', '#fff', 8, p)];
     },
+    caminhao(p) {
+      return [stroke('M-54,-24 L10,-24 L10,20 L-54,20 Z M10,-6 L34,-6 L52,10 L52,20 L10,20', '#fff', 8, p),
+        stroke('M-41,30 a10,10 0 1 0 20,0 a10,10 0 1 0 -20,0 M25,30 a10,10 0 1 0 20,0 a10,10 0 1 0 -20,0', '#fff', 7, p)];
+    },
     relogio(p) {
       const ring = stroke('M0,-52 A52,52 0 1 1 -0.1,-52', '#fff', 9, p);
       const hand = N(p); stroke('M0,0 L0,-34', '#fff', 9, hand.el);
@@ -474,20 +508,20 @@
       return [ring, null, hand, hand2];
     },
   };
-  const vals = [[560, C.orange, 'Qualidade', 'selo'], [960, C.green, 'Frescor', 'folha'], [1360, C.greenShade, 'Pontualidade', 'relogio']].map(([x, color, word, ic], i) => {
+  const vals = [[560, C.orange, 'Qualidade', 'selo'], [960, C.green, 'Frota própria', 'caminhao'], [1360, C.greenShade, 'Entrega rápida', 'relogio']].map(([x, color, word, ic], i) => {
     const n = N(s5.w, { x, y: 470, s: i ? 0 : 1 });
     const disc = el('circle', { r: 120, fill: color }, n.el);
     const icon = N(n.el, { s: 1 });
     const strokes = ICONS5[ic](icon.el);
-    const label = textLine(s5.w, word, { x, y: 698, size: 54 });
+    const label = textLine(s5.w, word, { x, y: 698, size: 50 });
     return { n, disc, icon, strokes, label, i };
   });
   vals[0].n.o = 0;
   tl.set(s5, { o: 1 }, SWAP5);
-  tl.to(cover, { x: 560, y: 470, s: 7.5, duration: 0.85, ease: 'power3.out' }, SWAP5);
-  tl.set(cover, { o: 0 }, SWAP5 + 0.85);
-  tl.set(vals[0].n, { o: 1 }, SWAP5 + 0.85);
-  const land5 = [SWAP5 + 0.82, bar(14, 2), bar(14, 3)];
+  tl.to(cover, { x: 560, y: 470, s: 7.5, duration: 0.5, ease: 'power3.out' }, SWAP5);
+  tl.set(cover, { o: 0 }, SWAP5 + 0.5);
+  tl.set(vals[0].n, { o: 1 }, SWAP5 + 0.5);
+  const land5 = [bar(23), bar(23, 2), bar(24)];
   vals.forEach((v, i) => {
     const t = land5[i];
     if (i) {
@@ -515,7 +549,7 @@
   const A0 = LOGO.crescent.a0 - 8, A1 = LOGO.crescent.a1 + 6;
   const [c2x, c2y] = cAng(A0);
   const stemBase = [LX + (LOGO.stem[0] + LOGO.stem[2]) / 2, LY + LOGO.stem[3] - 10];
-  const M0 = 47.6, MD = 1.55;
+  const M0 = 47.7, MD = 1.5;                                     // logo complete on bar 26, beat 3 (51.0 s)
   tl.to(vals[0].n, { x: OX, y: OY, s: LOGO.or / 120, duration: MD, ease: 'power3.inOut' }, M0);
   tl.to(vals[1].n, { x: c2x, y: c2y, s: 0.17, duration: MD, ease: 'power3.inOut' }, M0 + 0.06);
   tl.to(vals[2].n, { x: stemBase[0], y: stemBase[1], s: 0.15, duration: MD, ease: 'power3.inOut' }, M0 + 0.12);
@@ -561,7 +595,8 @@
   el('text', { x: 6, y: 0, 'text-anchor': 'middle', 'font-family': 'Outfit', 'font-weight': 700, 'font-size': 112, 'letter-spacing': 12, fill: C.greenShade }, pomarIn.el).textContent = 'POMAR';
   const distT = el('text', { x: 975, y: 800, 'text-anchor': 'middle', 'font-family': 'Outfit', 'font-weight': 500, 'font-size': 31, 'letter-spacing': 30, fill: C.orange, opacity: 0 }, ec);
   distT.textContent = 'DISTRIBUIDORA';
-  const tag = textLine(ec, 'Do pomar até você.', { x: 960, y: 884, size: 40, weight: 400, fill: C.sub });
+  const tag = textLine(ec, 'Da Pomar até sua mesa.', { x: 960, y: 886, size: 44, weight: 500, fill: C.sub });
+  const uTag = (() => { const [a] = tag.spans[3], [b, bw] = tag.spans[4]; return swash(ec, a - 2, b + bw - 12, 906, 6); })();
 
   tl.set(s6, { o: 1 }, M0);
   tl.to(pOrange, { o: 1, duration: 0.3, ease: 'none' }, M0 + MD - 0.05);
@@ -578,11 +613,17 @@
   tl.set([pStem, pLeafT, pLeafB, pCres, pOrange], { o: 0 }, DONE + 0.02);
   tl.to(pomarIn, { y: 0, duration: 1.1, ease: 'power4.out' }, DONE + 0.05);
   tl.to(distT, { attr: { 'letter-spacing': 13.5, x: 966.75 }, opacity: 1, duration: 1.6, ease: 'power3.out' }, DONE + 0.35);
-  showWords(tag, bar(17) + 0.05, 1.2, 0.09);
+  showWords(tag, bar(27, 1), 1.2, 0.09);
+  tl.fromTo(uTag, { drawSVG: '0%' }, { drawSVG: '100%', duration: 0.6, ease: 'power2.inOut' }, bar(27, 1) + 0.9);
   tl.to(endCard, { s: 1.035, duration: DUR - DONE - 0.1, ease: 'sine.inOut' }, DONE + 0.1);
+  leak(8.8, 2.2, -500, 2300, 420, '#FFB868', 760, 0.45);
+  leak(19.0, 1.8, 2300, -400, 300, '#E9FF9A', 700, 0.32);
+  leak(29.2, 1.6, -400, 2200, 900, '#FFC27A', 700, 0.4);
+  leak(37.9, 1.6, 2300, -300, 200, '#FFE3A8', 620, 0.35);
+  leak(42.6, 1.4, 1700, 300, 500, '#FFB15C', 760, 0.42);
   tl.set({}, {}, DUR);                                           // timeline length = 60 s
-  Object.assign(CUES, { sunPop: 0.42, hubPin: 38.82, wipe: COVER, cratePop: 28.5, iris: 29.3, crateLand: 30.65, truckGo: drive.t0,
-    truckExit: 37.2, mapPan: 38.0, cover: SWAP5, values: land5, merge: M0, logoDone: DONE, tagline: bar(17) + 0.05 });
+  Object.assign(CUES, { sunPop: 0.5, hubPin: 38.82, wipe: COVER, cratePop: 28.5, iris: 29.3, crateLand: CL, doorClose: CL + 0.6, truckGo: drive.t0,
+    truckExit: 37.1, mapPan: 38.0, cover: SWAP5, coverStart: 42.65, values: land5, merge: M0, logoDone: DONE, tagline: bar(27, 1), wipeStart: 19.0, sunGo: 9.2 });
 
   /* ================================================================ per-frame procedural state */
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -613,6 +654,15 @@
           f.x = x; f.y = y; f.ar = arAt(f, t);
         } else f.ar = arAt(f, f.hangT);
       }
+      const gl = [];
+      for (const f of ripen) {
+        const u = (t - f.glintT) / 0.7;
+        if (u <= 0 || u >= 1 || f.s <= 0) continue;
+        const k = Math.sin(Math.PI * u) * 15 * (f.tree === treeB ? 0.7 : 1), gx = f.x - 11, gy = f.y - 12;
+        gl.push(`M${R1(gx - k)} ${R1(gy)}L${R1(gx)} ${R1(gy - k * 0.18)}L${R1(gx + k)} ${R1(gy)}L${R1(gx)} ${R1(gy + k * 0.18)}Z`
+          + `M${R1(gx)} ${R1(gy - k)}L${R1(gx + k * 0.18)} ${R1(gy)}L${R1(gx)} ${R1(gy + k)}L${R1(gx - k * 0.18)} ${R1(gy)}Z`);
+      }
+      glintEl.setAttribute('d', gl.join(''));
       if (t >= HERO_LAND && t < 10.9) { const [x, y] = treeA.anchorXY(0, t); hero.x = x; hero.y = y; hero.ar = arAt(fruitsA[0], t); }
     }
     // S3 orbit
@@ -654,7 +704,7 @@
     clouds.forEach((c, i) => { c.x = (((CLOUDX[i] + 200 - d * 0.05 - t * 6) % 2300) + 2300) % 2300 - 200; });
     const moving = Math.min(1, Math.max(0, (t - drive.t0) / drive.ramp));
     trk.body.ay = moving * (Math.sin(t * 2 * Math.PI * 1.9) * 1.3 + Math.sin(t * 2 * Math.PI * 4.3) * 0.5);
-    const roll = (d + (trk.n.x - 830)) / (2 * Math.PI * 46 * trk.n.s) * 360;
+    const roll = (d + (trk.n.x - TRUCK_X)) / (2 * Math.PI * 62 * trk.n.s) * 360;
     trk.wheels.forEach(w => { w.r = roll; });
     sun4.as = 0.015 * Math.sin(t * 1.7);
     // map route
